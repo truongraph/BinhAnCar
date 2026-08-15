@@ -1,5 +1,5 @@
 import { CalendarCheck, ChevronDown, Facebook, Heart, KeyRound, LogOut, MapPin, Phone, Trash2, User } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -24,6 +24,19 @@ export function SiteHeader() {
   const userId = useCustomer((x) => x.userId)
   const { openLogin, openRegister } = useAuthModal()
 
+  // Chỉ trang chủ mới có dải nền navy sau thanh menu để mà trong suốt.
+  const isHome = useLocation().pathname === '/'
+  // Cuộn xuống quá 24px thì thanh menu mới "đặc" lại.
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  /** Thanh menu đang nằm trên nền navy → logo và chữ phải chuyển sang màu trắng. */
+  const onDark = isHome && !scrolled
+
   // Menu lấy từ Admin → Menu điều hướng. Bỏ "Trang chủ" vì đã có logo dẫn về /.
   const navItems = s.menu
     .filter((m) => !m.parent && m.ref !== '/')
@@ -34,21 +47,36 @@ export function SiteHeader() {
   const navCls = ({ isActive }: { isActive: boolean }) =>
     cn(
       'rounded-full px-3 py-2 text-sm font-semibold transition-colors lg:px-3.5',
-      isActive
-        ? 'bg-primary/10 text-primary'
-        : 'text-foreground/65 hover:bg-secondary hover:text-foreground',
+      // Trên nền navy (trang chủ chưa cuộn) thì chữ trắng cho đọc được.
+      onDark
+        ? isActive
+          ? 'bg-white/15 text-white'
+          : 'text-white/80 hover:bg-white/10 hover:text-white'
+        : isActive
+          ? 'bg-primary/10 text-primary'
+          : 'text-foreground hover:bg-secondary hover:text-foreground',
     )
 
   return (
-    // Thanh menu LUÔN hiện khi cuộn (không tự ẩn) - người dùng cần bấm menu bất cứ lúc nào.
-    <header className="sticky top-0 z-40 hidden border-b bg-white/70 backdrop-blur-xl backdrop-saturate-150 lg:block">
+    /* Thanh menu LUÔN hiện khi cuộn (không tự ẩn) - người dùng cần bấm menu bất
+       cứ lúc nào. RIÊNG trang chủ lúc chưa cuộn thì trong suốt để lộ dải navy
+       phía sau; cuộn xuống là chuyển sang nền trắng (mượt 300ms). Các trang
+       khác không có dải nền đó nên để trắng ngay từ đầu. */
+    <header
+      className={cn(
+        'sticky top-0 z-40 hidden transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 lg:block',
+        onDark
+          ? 'border-b border-transparent bg-transparent'
+          : 'border-border border-b bg-white/80 backdrop-blur-xl backdrop-saturate-150',
+      )}
+    >
       <div className="container flex h-[4.25rem] items-center gap-2">
         {/* Thương hiệu */}
         <Link to="/" className="mr-1 flex shrink-0 items-center">
           {/* Điện thoại cũng dùng logo ngang, chỉ thu nhỏ lại cho vừa thanh menu. */}
           <img src="/logongang.png" alt={s.companyName} className="h-10 w-auto max-w-[10.5rem] object-contain sm:hidden" />
           <img
-            src={s.logo || '/logongang.png'}
+            src={onDark ? '/whitelogongang.png' : (s.logo || '/logongang.png')}
             alt={s.companyName}
             className="hidden h-12 w-auto max-w-[13rem] object-contain sm:block"
           />

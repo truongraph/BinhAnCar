@@ -318,7 +318,7 @@ export function SearchPage() {
           /* Cả cụm chỉ có ĐÚNG MỘT vệt bóng ở mép dưới cùng, nếu không sẽ thấy
              hai vệt cắt ngang nhau trông như bị đứt khúc. Bộ lọc đang hiện thì
              vệt bóng thuộc về nó, bộ lọc thu lại thì mới tới lượt thanh này. */
-          scrolled && !filtersOnTop && 'shadow-[0_6px_18px_-12px_rgba(2,13,29,0.3)]',
+          scrolled && !filtersOnTop && 'shadow-[0_4px_14px_-12px_rgba(2,13,29,0.12)]',
         )}
       >
         <div className="flex items-center gap-2">
@@ -360,8 +360,10 @@ export function SearchPage() {
              xuống lớp dưới, thẻ xe che mất nên chỉ thấy lúc hiện ra. */
           'sticky z-[25] flex transform-gpu flex-col gap-2 bg-white pb-2.5 transition-[transform,opacity] lg:hidden',
           filtersOnTop ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-[110%] opacity-0',
-          // Vệt bóng duy nhất của cả cụm, nằm ở mép dưới hàng bộ lọc.
-          scrolled && 'shadow-[0_6px_18px_-12px_rgba(2,13,29,0.3)]',
+          /* Vệt bóng duy nhất của cả cụm, nằm ở mép dưới hàng bộ lọc - và CHỈ khi
+             hàng bộ lọc đang hiện. Nếu để luôn thì lúc nó trượt đi sẽ có hai vệt
+             (một của nó, một của thanh tiêu đề) tạo thành đường kẻ giữa hai phần. */
+          scrolled && filtersOnTop && 'shadow-[0_4px_14px_-12px_rgba(2,13,29,0.12)]',
         )}
       >
         {filterRows.map((row, i) => (
