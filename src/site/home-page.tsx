@@ -47,7 +47,10 @@ export function HomePage() {
           tính kéo lên nằm hẳn sau thanh menu (menu lúc này trong suốt, chữ trắng). */}
       {/* Máy tính khung cao gấp đôi điện thoại nên phải giữ mảng navy đặc lâu
           hơn (tới 42%) thì nhìn mới đậm tương đương, rồi mới nhạt dần. */}
-      <div className="bg-[linear-gradient(180deg,#01152F_0%,rgba(1,21,47,0.55)_38%,rgba(1,21,47,0.14)_70%,rgba(1,21,47,0)_100%)] lg:-mt-[calc(4.25rem+1px)] lg:bg-[linear-gradient(180deg,#01152F_0%,#01152F_42%,rgba(1,21,47,0.6)_66%,rgba(1,21,47,0.18)_86%,rgba(1,21,47,0)_100%)] lg:pt-[calc(4.25rem+1px)]">
+      {/* Dải phải tan hết TRƯỚC mép dưới (85%) rồi để trắng trơn nốt phần còn
+          lại - kết thúc đúng ở mép thì còn sót chút sắc độ, nhìn thành một
+          đường kẻ ngăn với khối bên dưới. */}
+      <div className="bg-[linear-gradient(180deg,#01152F_0%,rgba(1,21,47,0.55)_34%,rgba(1,21,47,0.12)_62%,rgba(1,21,47,0)_85%)] lg:-mt-[calc(4.25rem+1px)] lg:bg-[linear-gradient(180deg,#01152F_0%,#01152F_42%,rgba(1,21,47,0.6)_64%,rgba(1,21,47,0.16)_82%,rgba(1,21,47,0)_94%)] lg:pt-[calc(4.25rem+1px)]">
         <Hero />
       </div>
       <ValueSection />
