@@ -15,16 +15,23 @@ const vnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`
 
 /** Một ô thông tin trên dải phủ đáy ảnh: icon · nhãn · giá trị. */
 function OverlayCell({
-  icon: Icon, label, value, strike,
+  icon: Icon, label, value, strike, small,
 }: {
   icon: typeof Cog; label: string; value: string; strike?: string
+  /** Chữ nhỏ hơn - dùng cho ghi chú giá dài (VD: "7tr / 100km / 10 tiếng"). */
+  small?: boolean
 }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1.5 text-white">
       <Icon className="size-4 shrink-0 opacity-80 sm:size-3.5" />
       <span className="min-w-0">
         <span className="block truncate text-[11px] leading-tight opacity-75 sm:text-[10px]">{label}</span>
-        <span className="flex items-baseline gap-1.5 truncate text-[15px] font-bold leading-tight sm:text-[13px]">
+        <span
+          className={cn(
+            'flex items-baseline gap-1.5 truncate font-bold leading-tight',
+            small ? 'text-[12px] sm:text-[11px]' : 'text-[15px] sm:text-[13px]',
+          )}
+        >
           {value}
           {strike && <span className="text-[11px] font-medium line-through opacity-70 sm:text-[10px]">{strike}</span>}
         </span>
@@ -262,11 +269,13 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
 
           {/* Dải phủ đáy ảnh: giá thuê + thông số nhanh */}
           <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-[#01152f]/90 via-[#01152f]/90 to-transparent px-3 pb-2.5 pt-6">
+            {/* Có ghi chú giá (xe chỉ nhận có tài…) thì hiện ghi chú thay giá ngày */}
             <OverlayCell
               icon={Wallet}
-              label={hasDiscount ? 'Giá ngày (đã giảm)' : 'Giá thuê / ngày'}
-              value={final != null ? vnd(final) : 'Liên hệ'}
-              strike={hasDiscount && orig != null ? vnd(orig) : undefined}
+              label={car.priceNote ? 'Giá thuê' : hasDiscount ? 'Giá ngày (đã giảm)' : 'Giá thuê / ngày'}
+              value={car.priceNote || (final != null ? vnd(final) : 'Liên hệ')}
+              strike={!car.priceNote && hasDiscount && orig != null ? vnd(orig) : undefined}
+              small={!!car.priceNote}
             />
             <span className="h-7 w-px shrink-0 bg-white/25" />
             <OverlayCell

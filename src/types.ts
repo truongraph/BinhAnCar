@@ -69,7 +69,11 @@ export interface Car {
   description: string | null
   fuel_consumption: number | null
   daily_price: number | null
+  /** Ghi chú giá hiện thay giá ngày, VD: "7.000.000đ / 100km / 10 tiếng". */
+  price_note?: string | null
   weekend_price: number | null
+  /** Giá thuê ngày lễ / tết. */
+  holiday_price?: number | null
   monthly_price: number | null
   discount: number
   discount_type: DiscountType | null

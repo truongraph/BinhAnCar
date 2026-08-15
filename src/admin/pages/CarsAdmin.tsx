@@ -335,8 +335,9 @@ export function CarsAdmin() {
                             <p className="text-muted-foreground text-xs">{label(FUEL_OPTIONS, c.fuel)}</p>
                           </td>
                           <td className="p-3">
-                            <p className="text-primary font-semibold">{formatVnd(c.dailyPrice)}</p>
-                            {c.discount > 0 && <p className="text-muted-foreground text-xs">Giảm {c.discount}{c.discountType === 'PERCENT' ? '%' : 'đ'}</p>}
+                            {/* Có ghi chú giá thì hiện ghi chú - đúng như ngoài website */}
+                            <p className="text-primary font-semibold">{c.priceNote || formatVnd(c.dailyPrice)}</p>
+                            {!c.priceNote && c.discount > 0 && <p className="text-muted-foreground text-xs">Giảm {c.discount}{c.discountType === 'PERCENT' ? '%' : 'đ'}</p>}
                           </td>
                           <td className="p-3">
                             <span className={cn(

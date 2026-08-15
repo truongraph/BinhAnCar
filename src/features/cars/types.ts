@@ -13,6 +13,11 @@ export interface CarListItem {
   /** URL toàn bộ ảnh (ảnh bìa đứng đầu) - dùng cho nút lật ảnh trên thẻ xe. */
   gallery: string[]
   dailyPrice: number | null
+  /**
+   * Ghi chú giá hiện THAY cho giá ngày, VD: "7.000.000đ / 100km / 10 tiếng".
+   * Dùng cho xe chỉ nhận chạy có tài. Trống thì dùng giá ngày như thường.
+   */
+  priceNote?: string
   ratingAvg: number
   ratingCount: number
   tripCount: number

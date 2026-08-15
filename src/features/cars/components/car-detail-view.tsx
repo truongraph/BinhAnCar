@@ -516,6 +516,8 @@ export function CarDetailView({
   const similarCars = pickSimilarCars(similar?.data ?? [], car)
 
   const origDaily = car.dailyPrice ?? 0
+  // Ghi chú giá (nhập ở Admin) - có thì hiện thay cho giá ngày.
+  const priceNote = (car.priceNote ?? '').trim()
   // Giá/ngày sau khi áp giảm giá - dùng cho toàn bộ tính toán & hiển thị.
   const daily = discountedPrice(origDaily, car.discount, car.discountType) ?? origDaily
   const hasDiscount = daily < origDaily
@@ -700,7 +702,10 @@ export function CarDetailView({
                 )}
               </div>
               <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                {daily > 0 ? (
+                {/* Xe tính giá theo cách khác (VD: chỉ nhận có tài) → hiện ghi chú giá */}
+                {priceNote ? (
+                  <span className="text-primary text-[1.375rem] font-extrabold leading-snug lg:text-[1.625rem]">{priceNote}</span>
+                ) : daily > 0 ? (
                   <>
                     <span className="text-primary text-[1.75rem] font-extrabold leading-none lg:text-[2.25rem]">{formatMoney(daily)}</span>
                     <span className="text-muted-foreground text-sm font-medium">đ / ngày</span>
@@ -708,7 +713,7 @@ export function CarDetailView({
                 ) : (
                   <span className="text-primary text-2xl font-extrabold leading-none">Liên hệ báo giá</span>
                 )}
-                {hasDiscount && (
+                {!priceNote && hasDiscount && (
                   <span className="text-muted-foreground text-sm line-through">{formatMoney(origDaily)}đ</span>
                 )}
               </div>
@@ -926,10 +931,12 @@ export function CarDetailView({
       >
         <div className="flex items-center gap-2.5">
           <div className="min-w-0 flex-1">
-            <p className="text-muted-foreground text-[13px] font-bold uppercase leading-none">Giá thuê / ngày</p>
-            {/* Chữ vừa phải + không xuống dòng để giá không bị cắt cụt */}
-            <p className="text-primary mt-1 whitespace-nowrap text-[18px] font-extrabold leading-none">
-              {daily > 0 ? `${formatMoney(daily)} đ` : 'Liên hệ'}
+            <p className="text-muted-foreground text-[13px] font-bold uppercase leading-none">
+              {priceNote ? 'Giá thuê' : 'Giá thuê / ngày'}
+            </p>
+            {/* Chữ vừa phải để giá không bị cắt cụt; ghi chú giá dài thì cho cắt ... */}
+            <p className={cn('text-primary mt-1 font-extrabold leading-none', priceNote ? 'truncate text-[15px]' : 'whitespace-nowrap text-[18px]')}>
+              {priceNote || (daily > 0 ? `${formatMoney(daily)} đ` : 'Liên hệ')}
             </p>
           </div>
           {s.zalo && (

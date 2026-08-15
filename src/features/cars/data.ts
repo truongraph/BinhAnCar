@@ -20,6 +20,7 @@ export function mapListItem(c: Car): CarListItem {
     coverImage: c.coverImage ?? null,
     gallery: (c.images ?? []).map((i) => i.url).filter(Boolean),
     dailyPrice: c.daily_price ?? null,
+    priceNote: (c.price_note ?? '').trim(),
     ratingAvg: Number(c.rating_avg) || 0,
     ratingCount: Number(c.rating_count) || 0,
     tripCount: 0,
@@ -35,6 +36,7 @@ export function mapDetail(c: Car): CarDetail {
   const prices: CarPrice[] = []
   if (c.daily_price != null) prices.push({ kind: 'DAILY', amount: c.daily_price })
   if (c.weekend_price != null) prices.push({ kind: 'WEEKEND', amount: c.weekend_price })
+  if (c.holiday_price != null) prices.push({ kind: 'HOLIDAY', amount: c.holiday_price })
   if (c.monthly_price != null) prices.push({ kind: 'MONTHLY', amount: c.monthly_price })
   return {
     ...mapListItem(c),

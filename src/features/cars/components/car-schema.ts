@@ -21,8 +21,12 @@ export const carSchema = z.object({
   fuelConsumption: z.string(),
   description: z.string(),
   status: z.string(),
-  daily: z.string().min(1, 'Nhập giá thuê theo ngày'),
+  // Cố ý KHÔNG bắt buộc: xe chỉ nhận chạy có tài thì bỏ trống, website hiện
+  // "Liên hệ" (hoặc hiện dòng ghi chú giá bên dưới).
+  daily: z.string(),
+  priceNote: z.string(),
   weekend: z.string(),
+  holiday: z.string(),
   monthly: z.string(),
   discount: z.string(),
   discountType: z.enum(DISCOUNT_TYPES),
@@ -55,7 +59,9 @@ export const CAR_FORM_DEFAULTS: CarFormValues = {
   description: '',
   status: 'AVAILABLE',
   daily: '',
+  priceNote: '',
   weekend: '',
+  holiday: '',
   monthly: '',
   discount: '',
   discountType: '',

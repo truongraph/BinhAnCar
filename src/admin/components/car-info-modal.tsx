@@ -116,9 +116,9 @@ function CarInfoBody({ carId, onEdit }: { carId: string; onEdit: () => void }) {
             {/* Giá + trạng thái */}
             <div className="border-border bg-secondary/40 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3">
               <div className="min-w-0">
-                <p className="text-muted-foreground text-xs">Giá thuê theo ngày</p>
+                <p className="text-muted-foreground text-xs">{car.priceNote ? 'Giá thuê' : 'Giá thuê theo ngày'}</p>
                 <p className="text-primary text-xl font-extrabold leading-tight">
-                  {car.dailyPrice != null ? `${formatMoney(car.dailyPrice)}đ` : 'Chưa đặt giá'}
+                  {car.priceNote || (car.dailyPrice != null ? `${formatMoney(car.dailyPrice)}đ` : 'Chưa đặt giá')}
                 </p>
               </div>
               <span className={cn(

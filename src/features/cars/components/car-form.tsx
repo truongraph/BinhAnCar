@@ -168,7 +168,9 @@ export function CarForm({
       description: car.description ?? '',
       status: car.status,
       daily: String(find('DAILY') ?? ''),
+      priceNote: car.priceNote ?? '',
       weekend: String(find('WEEKEND') ?? ''),
+      holiday: String(find('HOLIDAY') ?? ''),
       monthly: String(find('MONTHLY') ?? ''),
       discount: car.discount ? String(car.discount) : '',
       discountType: car.discountType ?? '',
@@ -251,7 +253,9 @@ export function CarForm({
       features,
       description: values.description || null,
       daily_price: values.daily ? Number(values.daily) : null,
+      price_note: values.priceNote.trim(),
       weekend_price: values.weekend ? Number(values.weekend) : null,
+      holiday_price: values.holiday ? Number(values.holiday) : null,
       monthly_price: values.monthly ? Number(values.monthly) : null,
       discount: values.discountType && values.discount ? Number(values.discount) : 0,
       discount_type: values.discountType && values.discount ? values.discountType : null,
@@ -441,8 +445,8 @@ export function CarForm({
 
           {/* ---------- Giá thuê ---------- */}
           <FormCard icon={Wallet} title="Giá thuê tham khảo" note="Đơn vị: đồng">
-            <div className="grid gap-x-4 gap-y-4 sm:grid-cols-3">
-              <Field label="Giá ngày" required error={errors.daily?.message}>
+            <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Giá ngày" error={errors.daily?.message} hint="Bỏ trống → website hiện “Liên hệ”">
                 <Controller
                   control={control}
                   name="daily"
@@ -462,6 +466,16 @@ export function CarForm({
                   )}
                 />
               </Field>
+              <Field label="Giá lễ / tết">
+                <Controller
+                  control={control}
+                  name="holiday"
+                  render={({ field }) => (
+                    <Input inputMode="numeric" placeholder="1.200.000" value={groupVnd(field.value)}
+                      onChange={(e) => field.onChange(onlyDigits(e.target.value))} />
+                  )}
+                />
+              </Field>
               <Field label="Giá tháng">
                 <Controller
                   control={control}
@@ -473,6 +487,25 @@ export function CarForm({
                 />
               </Field>
             </div>
+
+            {/* Ghi chú giá: dành cho xe không bán theo giá ngày thông thường */}
+            <Field
+              className="mt-4"
+              label="Ghi chú giá (thay cho giá ngày)"
+              hint="Điền khi xe tính giá theo cách khác, VD: “7.000.000đ / 100km / 10 tiếng (chỉ nhận có tài)”. Có ghi chú thì website hiện dòng này thay cho giá ngày."
+            >
+              <Controller
+                control={control}
+                name="priceNote"
+                render={({ field }) => (
+                  <Input
+                    placeholder="7.000.000đ / 100km / 10 tiếng"
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                  />
+                )}
+              />
+            </Field>
 
             {/* Giảm giá - nhập % hoặc số tiền, giá sau giảm hiện ngay bên cạnh */}
             <div className="bg-secondary/40 border-border mt-4 rounded-xl border p-4">

@@ -216,9 +216,10 @@ function CarRow({ car }: { car: CarListItem }) {
         <span className="text-muted-foreground mt-0.5 block text-xs">
           {car.seats} chỗ · {TRANSMISSION_LABELS[car.transmission] ?? car.transmission}
         </span>
-        {car.dailyPrice != null && (
-          <span className="text-primary mt-0.5 block text-[13px] font-extrabold">{formatPrice(car.dailyPrice)}/ngày</span>
-        )}
+        {/* Ghi chú giá (xe chỉ nhận có tài…) hiện thay giá ngày; không có giá thì "Liên hệ" */}
+        <span className="text-primary mt-0.5 block truncate text-[13px] font-extrabold">
+          {car.priceNote || (car.dailyPrice != null ? `${formatPrice(car.dailyPrice)}/ngày` : 'Liên hệ')}
+        </span>
       </div>
     </Link>
   )

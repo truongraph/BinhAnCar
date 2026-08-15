@@ -15,6 +15,7 @@ import adminSql from '../../../supabase/migrate-admin.sql?raw'
 import contentSql from '../../../supabase/migrate-content.sql?raw'
 import pagesSql from '../../../supabase/migrate-pages.sql?raw'
 import postSeoSql from '../../../supabase/migrate-post-seo.sql?raw'
+import carPriceNoteSql from '../../../supabase/migrate-car-price-note.sql?raw'
 import feedbackSql from '../../../supabase/migrate-feedback.sql?raw'
 import colorsSql from '../../../supabase/seed-colors.sql?raw'
 
@@ -30,6 +31,7 @@ const MIGRATIONS: { name: string; sql: string; desc: string }[] = [
   { name: 'migrate-pages.sql', sql: pagesSql, desc: 'Trang phụ tự tạo (dùng chung bảng posts)' },
   { name: 'migrate-post-seo.sql', sql: postSeoSql, desc: 'SEO riêng cho từng bài viết / trang' },
   { name: 'migrate-feedback.sql', sql: feedbackSql, desc: 'Đánh giá xe + bình luận bài viết (kèm duyệt)' },
+  { name: 'migrate-car-price-note.sql', sql: carPriceNoteSql, desc: 'Ghi chú giá cho xe (VD: 7tr / 100km / 10 tiếng) + giá ngày lễ' },
   { name: 'seed-colors.sql', sql: colorsSql, desc: 'Danh sách màu xe mặc định (22 màu)' },
   { name: 'migrate-admin.sql', sql: adminSql, desc: 'Gán quyền quản trị theo email admin@binhancar.com' },
 ]
