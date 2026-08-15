@@ -70,7 +70,10 @@ export function MobileBottomNav() {
       <div className="relative">
         {/* Thanh phẳng: nền trắng, một đường kẻ mảnh phía trên, không bo góc, không bóng */}
         <div className="border-border border-t bg-white pt-2.5">
-          <div className="flex items-end pb-[calc(env(safe-area-inset-bottom)+0.65rem)]">
+          {/* max() chứ KHÔNG cộng dồn: máy có thanh vuốt dưới (vùng an toàn ~34px)
+              mà còn cộng thêm 0.65rem nữa thì thanh menu cao lêu nghêu khi chạy
+              dạng ứng dụng đã cài. Lấy giá trị lớn hơn là vừa đủ cả hai trường hợp. */}
+          <div className="flex items-end pb-[max(env(safe-area-inset-bottom),0.65rem)]">
             {tabs.map((t) => {
               const active = t.match(pathname)
 

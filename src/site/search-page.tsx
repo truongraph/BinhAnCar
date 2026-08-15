@@ -314,7 +314,10 @@ export function SearchPage() {
       <div
         ref={topBar}
         className={cn(
-          'sticky top-0 z-30 transform-gpu bg-white px-3 py-2.5 transition-shadow duration-200 lg:hidden [backface-visibility:hidden]',
+          /* pt cộng vùng an toàn: chạy dạng ứng dụng đã cài thì trang tràn lên
+             tận mép trên màn hình, không chừa chỗ là thanh này chui xuống dưới
+             đồng hồ/pin của máy. */
+          'sticky top-0 z-30 transform-gpu bg-white px-3 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] transition-shadow duration-200 lg:hidden [backface-visibility:hidden]',
           /* Cả cụm chỉ có ĐÚNG MỘT vệt bóng ở mép dưới cùng, nếu không sẽ thấy
              hai vệt cắt ngang nhau trông như bị đứt khúc. Bộ lọc đang hiện thì
              vệt bóng thuộc về nó, bộ lọc thu lại thì mới tới lượt thanh này. */

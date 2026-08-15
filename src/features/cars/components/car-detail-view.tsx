@@ -626,7 +626,9 @@ export function CarDetailView({
           {onClose && createPortal(
             <div
               className={cn(
-                'border-border fixed inset-x-0 top-0 z-40 flex items-center gap-4 border-b bg-white/95 px-2 py-2 backdrop-blur transition-transform duration-300 lg:hidden',
+                /* pt cộng thêm vùng an toàn: lúc chạy dạng ứng dụng đã cài, nội
+                   dung tràn lên dưới đồng hồ/pin của máy nên phải chừa chỗ. */
+                'border-border fixed inset-x-0 top-0 z-40 flex items-center gap-4 border-b bg-white/95 px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur transition-transform duration-300 lg:hidden',
                 scrolled ? 'translate-y-0' : '-translate-y-full',
               )}
             >
@@ -656,7 +658,7 @@ export function CarDetailView({
           {/* ĐIỆN THOẠI: nút đóng bên trái, chia sẻ + yêu thích bên phải - đè
               lên ảnh như một trang xem ảnh trong ứng dụng. */}
           {onClose && (
-            <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-3 lg:hidden">
+            <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:hidden">
               <button
                 type="button"
                 onClick={onClose}

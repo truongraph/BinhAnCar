@@ -214,7 +214,9 @@ function MobileTopBar() {
       /* Banner giờ có lề và bo góc nên dải này KHÔNG đè lên ảnh nữa mà nằm hẳn
          phía trên. Nền navy đặc, nối liền với dải chuyển sắc nhạt dần của trang
          chủ ngay bên dưới - không viền, không đường kẻ. */
-      <div className="relative z-40 bg-[#01152F] lg:hidden">
+      /* pt vùng an toàn: chạy dạng ứng dụng đã cài thì trang tràn lên tận mép
+         trên màn hình, không chừa chỗ là logo chui xuống dưới đồng hồ/pin. */
+      <div className="relative z-40 bg-[#01152F] pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="container flex items-center h-20 gap-2">
           <Link to="/" className="min-w-0 shrink">
             <img src="/whitelogongang.png" alt={s.companyName} className="h-12 w-auto max-w-[13rem] object-contain" />
@@ -271,7 +273,8 @@ function MobileTopBar() {
   return (
     <div
       className={cn(
-        'z-40 h-[52px] lg:hidden',
+        // Cao thêm đúng vùng an toàn phía trên khi chạy dạng ứng dụng đã cài.
+        'z-40 h-[calc(52px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] lg:hidden',
         rootPage
           // Trang gốc: tên trang to, cuộn đi luôn cùng nội dung (không dính đỉnh).
           ? 'relative bg-[#01152F] text-white'
