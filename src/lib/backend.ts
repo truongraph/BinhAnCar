@@ -125,7 +125,8 @@ export interface CarQuery {
   features?: string[]
   minPrice?: number
   maxPrice?: number
-  sort?: 'newest' | 'price_asc' | 'price_desc'
+  /** Các kiểu sắp xếp - khớp với SORT_OPTIONS ở trang kho xe. */
+  sort?: 'newest' | 'oldest' | 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc' | 'rating'
   includeHidden?: boolean   // admin xem cả xe ẩn
 }
 
@@ -163,6 +164,7 @@ export async function fetchCars(query: CarQuery = {}): Promise<Car[]> {
 
   if (query.sort === 'price_asc') q = q.order('daily_price', { ascending: true, nullsFirst: false })
   else if (query.sort === 'price_desc') q = q.order('daily_price', { ascending: false, nullsFirst: false })
+  else if (query.sort === 'oldest') q = q.order('sort_order', { ascending: false }).order('created_at', { ascending: true })
   else q = q.order('sort_order').order('created_at', { ascending: false })
 
   const { data, error } = await q

@@ -36,6 +36,9 @@ export function useCarFacets() {
     fuels: Set<string>
     transmissions: Set<string>
     features: Set<string>
+    colors: Set<string>
+    /** Số xe của từng hãng - hiện kế bên tên hãng ở bộ lọc. */
+    brandCounts: Record<string, number>
     minPrice: number
     maxPrice: number
   } | null>(null)
@@ -47,6 +50,8 @@ export function useCarFacets() {
         const cars = await loadAllCars()
         if (!alive) return
         const prices = cars.map((c) => c.daily_price ?? 0).filter((n) => n > 0)
+        const brandCounts: Record<string, number> = {}
+        for (const c of cars) if (c.brand_id) brandCounts[c.brand_id] = (brandCounts[c.brand_id] ?? 0) + 1
         setFacets({
           brandIds: new Set(cars.map((c) => c.brand_id).filter(Boolean) as string[]),
           modelIds: new Set(cars.map((c) => c.model_id).filter(Boolean) as string[]),
@@ -55,6 +60,8 @@ export function useCarFacets() {
           fuels: new Set(cars.map((c) => c.fuel).filter(Boolean) as string[]),
           transmissions: new Set(cars.map((c) => c.transmission).filter(Boolean) as string[]),
           features: new Set(cars.flatMap((c) => c.features ?? [])),
+          colors: new Set(cars.map((c) => c.color ?? '').filter(Boolean)),
+          brandCounts,
           minPrice: prices.length ? Math.min(...prices) : 0,
           maxPrice: prices.length ? Math.max(...prices) : 0,
         })

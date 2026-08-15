@@ -64,7 +64,7 @@ export function BrandMarquee({ className, compact }: { className?: string; compa
         // Không viền, không bóng - chỉ ô trắng bo tròn cho logo nổi lên.
         'bg-card group grid shrink-0 place-items-center rounded-2xl transition duration-300',
         // Ô nhỏ lại so với trước để một màn hình thấy được nhiều logo hơn.
-        compact ? 'h-14 w-28 px-3 md:h-16 md:w-32' : 'h-14 w-20 px-2 sm:h-20 sm:w-32 sm:px-4 md:h-[5.5rem] md:w-36',
+        compact ? 'h-14 w-28 px-3 md:h-16 md:w-32' : 'h-[4.5rem] w-28 px-3 sm:h-20 sm:w-32 sm:px-4 md:h-[5.5rem] md:w-36',
       )}
     >
       {b.logo ? (
@@ -75,7 +75,7 @@ export function BrandMarquee({ className, compact }: { className?: string; compa
           // Giữ nguyên màu thật của logo; rê chuột chỉ phóng nhẹ.
           className={cn(
             'w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-105',
-            compact ? 'max-h-8 md:max-h-9' : 'max-h-7 sm:max-h-11 md:max-h-12',
+            compact ? 'max-h-8 md:max-h-9' : 'max-h-10 sm:max-h-11 md:max-h-12',
           )}
         />
       ) : (

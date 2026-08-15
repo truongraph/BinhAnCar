@@ -1,6 +1,6 @@
 import { CalendarCheck, ChevronDown, Facebook, Heart, KeyRound, LogOut, MapPin, Phone, Trash2, User } from 'lucide-react'
 import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Sheet, SheetContent } from '@/components/ui/bottom-sheet'
@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils'
 
 export function SiteHeader() {
   const s = useSettings((x) => x.settings)
+  /* ĐIỆN THOẠI: menu chung ẩn hoàn toàn - đã có thanh riêng gọn hơn dựng ở
+     site-layout (trang chủ: dải logo; trang khác: nút X + tên trang). */
   const userId = useCustomer((x) => x.userId)
   const { openLogin, openRegister } = useAuthModal()
 
@@ -39,7 +41,7 @@ export function SiteHeader() {
 
   return (
     // Thanh menu LUÔN hiện khi cuộn (không tự ẩn) - người dùng cần bấm menu bất cứ lúc nào.
-    <header className="sticky top-0 z-40 border-b bg-white/70 backdrop-blur-xl backdrop-saturate-150">
+    <header className="sticky top-0 z-40 hidden border-b bg-white/70 backdrop-blur-xl backdrop-saturate-150 lg:block">
       <div className="container flex h-[4.25rem] items-center gap-2">
         {/* Thương hiệu */}
         <Link to="/" className="mr-1 flex shrink-0 items-center">

@@ -24,8 +24,11 @@ export const PRICE_KIND_LABELS: Record<string, string> = {
 
 export const SORT_OPTIONS = [
   { value: 'newest', label: 'Mới nhất' },
-  { value: 'price_asc', label: 'Giá thấp → cao' },
-  { value: 'price_desc', label: 'Giá cao → thấp' },
+  { value: 'oldest', label: 'Cũ nhất' },
+  { value: 'name_asc', label: 'Tên A → Z' },
+  { value: 'name_desc', label: 'Tên Z → A' },
+  { value: 'price_desc', label: 'Giá cao nhất' },
+  { value: 'price_asc', label: 'Giá thấp nhất' },
 ]
 
 export const SEAT_OPTIONS = [4, 5, 7, 16]

@@ -98,7 +98,7 @@ export function CarReviewsSection({ carId, carName }: { carId: string; carName: 
   }
 
   return (
-    <div id="sec-danh-gia" className="mt-5 scroll-mt-32 max-lg:px-4">
+    <div id="sec-danh-gia" className="mt-5 scroll-mt-32">
       {/* Khối đánh giá LUÔN có khung viền đầy đủ (kể cả điện thoại) để tách hẳn
           với phần nội dung xe phía trên. */}
       <div className="border-border bg-card shadow-card rounded-2xl border p-4 sm:p-5">

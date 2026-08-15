@@ -11,8 +11,9 @@
 // ============================================================
 import { ArrowRight, Check, ChevronRight, MapPin, Phone, type LucideIcon } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { CountUp, Reveal } from '@/components/motion'
+import { isRootMobilePage, NAVY_FADE } from '@/site/mobile-bar'
 import { useSettings } from '@/store/settings'
 import { zaloLink } from '@/site/zalo'
 import { ZaloLogo } from '@/site/zalo-icon'
@@ -283,7 +284,8 @@ export function StatRow({ items, tone = 'light', className }: { items: StatItem[
 /** Dải đường dẫn mảnh ngay dưới menu: Trang chủ › … › Trang hiện tại. */
 export function Breadcrumb({ items }: { items: { label: string; to?: string }[] }) {
   return (
-    <div className="border-border/60 border-b bg-[#F1F5F9]">
+    // Điện thoại đã có thanh trên cùng ghi rõ đang ở trang nào nên ẩn breadcrumb.
+    <div className="border-border/60 hidden border-b bg-[#F1F5F9] lg:block">
       {/* flex-nowrap + truncate: tên bài dài thì cắt bằng dấu ... chứ không rớt dòng */}
       <nav aria-label="Đường dẫn" className="container flex flex-nowrap items-center gap-1.5 py-3 text-sm">
         <Link to="/" className="text-muted-foreground hover:text-primary shrink-0 transition-colors">Trang chủ</Link>
@@ -305,10 +307,21 @@ export function Breadcrumb({ items }: { items: { label: string; to?: string }[] 
   )
 }
 
-/** Nền trang dùng chung cho các trang nội dung.
- *  Điện thoại: trắng toàn bộ. Máy tính: nền xám để thẻ nội dung nổi lên. */
+/** Nền trang dùng chung cho các trang nội dung: nền xám nhạt để thẻ nội dung
+ *  nền trắng nổi lên - giống nhau ở cả điện thoại lẫn máy tính.
+ *  Riêng Giới thiệu / Dịch vụ / Tin tức trên ĐIỆN THOẠI có thêm dải navy đậm
+ *  nhạt dần từ thanh trên cùng xuống, nối liền với thanh đó như ở trang chủ. */
 export function PageBg({ children }: { children: ReactNode }) {
-  return <div className="min-h-screen bg-white lg:bg-[#F8FAFC]">{children}</div>
+  const { pathname } = useLocation()
+  const tinted = isRootMobilePage(pathname)
+  return (
+    <div className="relative min-h-screen bg-[#F8FAFC]">
+      {tinted && (
+        <div aria-hidden className={cn('pointer-events-none absolute inset-x-0 top-0 h-40 lg:hidden', NAVY_FADE)} />
+      )}
+      <div className="relative">{children}</div>
+    </div>
+  )
 }
 
 /** Thẻ trắng chứa nội dung trang - rộng bằng thanh menu. */
@@ -328,11 +341,7 @@ export function PageCard({
         className={cn(
           plain
             ? ''
-            : cn(
-                'border-border bg-card shadow-card rounded-2xl border p-6 sm:p-8 md:p-10',
-                // Điện thoại: bỏ khung, nền trắng liền mạch
-                'max-lg:rounded-none max-lg:border-0 max-lg:p-0 max-lg:shadow-none',
-              ),
+            : 'border-border bg-card shadow-card rounded-2xl border p-4 sm:p-8 md:p-10',
           className,
         )}
       >
@@ -389,7 +398,7 @@ export function ContactCard() {
 
   return (
     <div className="container py-8 md:py-10">
-      <Reveal className="border-border bg-card shadow-card max-lg:rounded-none max-lg:border-0 max-lg:p-0 max-lg:shadow-none grid gap-8 rounded-2xl border p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-12">
+      <Reveal className="border-border bg-card shadow-card grid gap-8 rounded-2xl border p-4 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:gap-12">
         <div>
           <span className="text-primary text-[11px] font-bold uppercase tracking-wide">Liên hệ</span>
           <h2 className="mt-2 text-[1.5rem] font-extrabold leading-[1.25] md:text-[1.875rem]">Cần tư vấn thêm?</h2>

@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
    Bên trái xếp dọc: thẻ mời liên hệ (navy) → các cách liên hệ → bản đồ → chi nhánh. */
 
 /** Khung trắng chung - điện thoại bỏ viền cho liền mạch. */
-const CARD = 'border-border bg-card shadow-card max-lg:rounded-none max-lg:border-0 max-lg:p-0 max-lg:shadow-none rounded-2xl border p-5 sm:p-6'
+const CARD = 'border-border bg-card shadow-card rounded-2xl border p-4 sm:p-6'
 
 export function ContactPage() {
   const s = useSettings((x) => x.settings)

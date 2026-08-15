@@ -103,6 +103,7 @@ export function filterCars(raw: Car[], q: SearchQuery): Car[] {
     if (modelIds.length && !modelIds.includes(c.model_id)) return false
     if (q.vehicleTypeId && c.vehicle_type_id !== q.vehicleTypeId) return false
     if (q.fuel && c.fuel !== q.fuel) return false
+    if (q.color && (c.color ?? '') !== q.color) return false
     if (q.transmission && c.transmission !== q.transmission) return false
     if (seatsList.length && !seatsList.includes(c.seats)) return false
     if (features.length && !features.every((f) => (c.features ?? []).includes(f))) return false
@@ -114,8 +115,15 @@ export function filterCars(raw: Car[], q: SearchQuery): Car[] {
   })
 
   const sort = q.sort || 'newest'
+  // Tên xe đầy đủ - dùng cho kiểu sắp xếp theo bảng chữ cái.
+  const fullName = (c: Car) => `${c.brand?.name ?? ''} ${c.model?.name ?? ''} ${c.name ?? ''}`.trim()
+
   if (sort === 'price_asc') list = [...list].sort((a, b) => (a.daily_price ?? Infinity) - (b.daily_price ?? Infinity))
   else if (sort === 'price_desc') list = [...list].sort((a, b) => (b.daily_price ?? -1) - (a.daily_price ?? -1))
-  // 'newest' / 'rating' giữ nguyên thứ tự backend (sort_order → created_at desc)
+  else if (sort === 'name_asc') list = [...list].sort((a, b) => fullName(a).localeCompare(fullName(b), 'vi'))
+  else if (sort === 'name_desc') list = [...list].sort((a, b) => fullName(b).localeCompare(fullName(a), 'vi'))
+  // Cũ nhất = đảo ngược thứ tự "mới nhất" của máy chủ.
+  else if (sort === 'oldest') list = [...list].reverse()
+  // 'newest' giữ nguyên thứ tự backend (sort_order → created_at desc)
   return list
 }

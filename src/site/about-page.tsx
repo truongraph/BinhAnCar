@@ -27,7 +27,7 @@ export function AboutPage() {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
           <div className="min-w-0">
-            <div className="border-border bg-card shadow-card max-lg:rounded-none max-lg:border-0 max-lg:p-0 max-lg:shadow-none rounded-2xl border p-6 sm:p-8">
+            <div className="border-border bg-card shadow-card rounded-2xl border p-4 sm:p-8">
               {cfg.content ? (
                 <div className="prose-bac" dangerouslySetInnerHTML={{ __html: cfg.content }} />
               ) : (

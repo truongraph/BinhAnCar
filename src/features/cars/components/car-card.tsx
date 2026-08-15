@@ -1,6 +1,6 @@
 import { Car, Cog, Fuel, MapPin, Star, Users, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Card } from '@/components/ui/card'
 import { FadeImg } from '@/components/fade-img'
 import { FavoriteButton } from '@/features/favorites/favorite-button'
@@ -42,6 +42,7 @@ function OverlayCell({
 
 export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarListItem; modal?: boolean; singlePhoto?: boolean }) {
   const { openCar } = useCarModal()
+  const { pathname } = useLocation()
   const busyIds = useBusyCarIds()
   const isBusy = busyIds.has(car.id)
 
@@ -75,7 +76,6 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
     if (!box || !track || photos.length < 2) return
 
     let sx = 0, sy = 0, dx = 0
-    let lastY = 0          // để tự cuộn trang khi người dùng kéo dọc
     let dragging = false   // đã chạm
     let axis: '' | 'x' | 'y' = ''
 
@@ -92,7 +92,6 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
       if (e.touches.length !== 1) return
       sx = e.touches[0].clientX
       sy = e.touches[0].clientY
-      lastY = sy
       dx = 0
       dragging = true
       axis = ''
@@ -108,12 +107,12 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
         axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'
       }
       if (axis === 'y') {
-        // Kéo dọc trên ảnh: tự cuộn trang tay (vì ô ảnh đã khoá touch-action)
-        window.scrollBy(0, lastY - t.clientY)
-        lastY = t.clientY
+        // Kéo dọc: để TRÌNH DUYỆT tự cuộn trang (ô ảnh đặt touch-action: pan-y).
+        // Bản trước tự gọi window.scrollBy nhưng CSS có `scroll-behavior: smooth`
+        // nên mỗi lần gọi lại chạy hoạt ảnh riêng, các lần gọi liên tiếp triệt
+        // tiêu nhau → chạm vào ảnh là trang đứng im.
         return
       }
-      lastY = t.clientY
       const i = idxRef.current
       const over = (i === 0 && dx > 0) || (i === photos.length - 1 && dx < 0)
       setX(over ? dx * 0.35 : dx)
@@ -198,9 +197,14 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
     openCar(car.id)
   }
 
+  /* Đang ở trang chi tiết xe mà bấm sang xe khác (khối "Gợi ý xe cho bạn") thì
+     THAY chỗ trong lịch sử chứ không chồng thêm - nhờ vậy bấm X ở xe mới là về
+     thẳng kho xe, không phải lùi qua từng chiếc đã xem. */
+  const replaceHistory = /^\/cars\//.test(pathname)
+
   return (
     /* min-w-0: ô lưới không cho thẻ phình rộng hơn cột khi chữ dài (mobile) */
-    <Link to={`/cars/${car.id}`} onClick={onClick} className="block min-w-0">
+    <Link to={`/cars/${car.id}`} replace={replaceHistory} onClick={onClick} className="block min-w-0">
       <Card className="group overflow-hidden transition-shadow hover:shadow-card-hover">
         {/* touch-none: trình duyệt KHÔNG tự xử lý cử chỉ chạm ở ô ảnh nữa -
             vuốt ngang đổi ảnh, kéo dọc thì mã tự cuộn trang. Nhờ vậy hết giật. */}
@@ -211,7 +215,9 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
             // Chỉ khoá cử chỉ khi thẻ có NHIỀU ảnh (cần vuốt đổi ảnh).
             // Thẻ một ảnh phải để trình duyệt tự xử lý, nếu không dải "Gợi ý xe"
             // sẽ không kéo ngang được khi đặt tay lên ảnh.
-            photos.length > 1 ? 'touch-none sm:cursor-grab sm:active:cursor-grabbing' : 'touch-auto',
+            // pan-y: trình duyệt lo cuộn DỌC (mượt, có đà), còn vuốt NGANG thì
+            // trình duyệt không xử lý nên mã bên dưới tự lật ảnh.
+            photos.length > 1 ? 'touch-pan-y sm:cursor-grab sm:active:cursor-grabbing' : 'touch-auto',
           )}
         >
           {photos.length > 0 ? (

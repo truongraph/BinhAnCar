@@ -488,24 +488,30 @@ export function CarForm({
               </Field>
             </div>
 
-            {/* Ghi chú giá: dành cho xe không bán theo giá ngày thông thường */}
-            <Field
-              className="mt-4"
-              label="Ghi chú giá (thay cho giá ngày)"
-              hint="Điền khi xe tính giá theo cách khác, VD: “7.000.000đ / 100km / 10 tiếng (chỉ nhận có tài)”. Có ghi chú thì website hiện dòng này thay cho giá ngày."
-            >
-              <Controller
-                control={control}
-                name="priceNote"
-                render={({ field }) => (
-                  <Input
-                    placeholder="7.000.000đ / 100km / 10 tiếng"
-                    value={field.value}
-                    onChange={(e) => field.onChange(e.target.value)}
-                  />
-                )}
-              />
-            </Field>
+            {/* Ghi chú giá: cho xe tính giá theo cách khác (chỉ nhận có tài, trọn gói…) */}
+            <div className="bg-secondary/40 border-border mt-4 rounded-xl border p-4">
+              <div className="mb-3 inline-flex items-center gap-2 text-sm font-semibold">
+                <Wallet className="text-primary size-4" /> Ghi chú giá
+                <span className="text-muted-foreground font-normal">(tùy chọn)</span>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Controller
+                  control={control}
+                  name="priceNote"
+                  render={({ field }) => (
+                    <Input
+                      className="sm:max-w-md"
+                      placeholder="VD: 7.000.000đ / 100km / 10 tiếng"
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value)}
+                    />
+                  )}
+                />
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Có ghi chú thì website hiện dòng này <b>thay cho giá ngày</b>.
+                </p>
+              </div>
+            </div>
 
             {/* Giảm giá - nhập % hoặc số tiền, giá sau giảm hiện ngay bên cạnh */}
             <div className="bg-secondary/40 border-border mt-4 rounded-xl border p-4">

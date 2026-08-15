@@ -315,10 +315,13 @@ export function CarDetailView({
   carId,
   onNavigate,
   hideTabs,
+  onClose,
 }: {
   carId: string
   onNavigate?: () => void
   hideTabs?: boolean
+  /** Có hàm này thì hiện nút đóng (X) đè trên ảnh - chỉ dùng ở trang chi tiết. */
+  onClose?: () => void
 }) {
   const { toast } = useToast()
   const s = useSettings((x) => x.settings)
@@ -340,6 +343,16 @@ export function CarDetailView({
     setZoom(1)
   }
   const [shareOpen, setShareOpen] = useState(false)
+
+  // Đã cuộn qua 400px chưa - dùng chung mốc với nút "lên đầu trang" để thanh
+  // giá dính đáy trồi lên / thụt xuống cùng nhịp với nút đó.
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 400)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   // Mốc dính của cột phải (máy tính) - tính lại khi cột hoặc cửa sổ đổi kích thước.
   const asideRef = useRef<HTMLElement>(null)
@@ -544,7 +557,8 @@ export function CarDetailView({
           'max-lg:mx-[calc(50%-50vw)] max-lg:w-screen max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:shadow-none',
         )}
       >
-        <div className="bg-muted relative aspect-[16/10] w-full overflow-hidden">
+        {/* Điện thoại: ảnh cao hơn (4/3) cho xe nổi bật; máy tính giữ 16/10 */}
+        <div className="bg-muted relative aspect-[4/3] w-full overflow-hidden sm:aspect-[16/10]">
           {images.length > 0 ? (
             <>
               {/* Băng ảnh trượt - cùng hiệu ứng với thẻ xe ngoài danh sách */}
@@ -598,9 +612,71 @@ export function CarDetailView({
           )}
 
           {hasDiscount && (
-            <span className="absolute left-4 top-4 rounded-full bg-red-500 px-3 py-1 text-xs font-bold text-white shadow-lg">
+            <span className={cn(
+              'absolute rounded-full bg-red-500 px-3 py-1 text-xs font-bold text-white shadow-lg',
+              // Điện thoại: nhích xuống cho khỏi đụng hàng nút đóng / chia sẻ.
+              onClose ? 'left-4 top-16 lg:top-4' : 'left-4 top-4',
+            )}>
               Giảm {discPct}%
             </span>
+          )}
+
+          {/* ĐIỆN THOẠI: khi cuộn xuống thì thanh tiêu đề trượt xuống - có nút
+              đóng, tên xe và nút yêu thích, để luôn biết đang xem xe nào. */}
+          {onClose && createPortal(
+            <div
+              className={cn(
+                'border-border fixed inset-x-0 top-0 z-40 flex items-center gap-4 border-b bg-white/95 px-2 py-2 backdrop-blur transition-transform duration-300 lg:hidden',
+                scrolled ? 'translate-y-0' : '-translate-y-full',
+              )}
+            >
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Đóng"
+                className="text-foreground bg-gray-100 grid size-9 shrink-0 place-items-center rounded-full"
+              >
+                <X className="size-5" />
+              </button>
+              {/* Tên xe dài thì cắt bằng ... để hai bên luôn cân nhau */}
+              <span className="min-w-0 flex-1 pt-1 truncate text-[15px] font-extrabold uppercase">{carName}</span>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                aria-label="Chia sẻ"
+                className="text-foreground bg-gray-100 grid size-9 shrink-0 place-items-center rounded-full"
+              >
+                <Share2 className="size-[18px]" />
+              </button>
+              <FavoriteButton carId={car.id} light className="static size-9 shrink-0 rounded-full" />
+            </div>,
+            document.body,
+          )}
+
+          {/* ĐIỆN THOẠI: nút đóng bên trái, chia sẻ + yêu thích bên phải - đè
+              lên ảnh như một trang xem ảnh trong ứng dụng. */}
+          {onClose && (
+            <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-3 lg:hidden">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Đóng"
+                className="grid size-10 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition active:scale-95"
+              >
+                <X className="size-5" />
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  aria-label="Chia sẻ"
+                  className="grid size-10 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition active:scale-95"
+                >
+                  <Share2 className="size-[18px]" />
+                </button>
+                <FavoriteButton carId={car.id} className="grid size-10 place-items-center rounded-full bg-black/45 text-white backdrop-blur" />
+              </div>
+            </div>
           )}
           {images.length > 0 && (
             <button
@@ -659,47 +735,33 @@ export function CarDetailView({
           <div className="border-border bg-card shadow-card max-lg:rounded-none max-lg:border-0 max-lg:p-0 max-lg:shadow-none rounded-2xl border p-5">
             <h1 className="text-[1.45rem] font-extrabold leading-[1.2] sm:text-[1.6rem]">{carName}</h1>
 
-            {/* Đánh giá + nơi giao xe bên trái · chia sẻ, yêu thích bên phải */}
-            <div className="mt-1 flex items-center gap-3">
-              <div className="text-muted-foreground flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <span className="text-foreground inline-flex items-center gap-1 font-bold">
-                  <Star className="size-4 fill-amber-400 text-amber-400" />
-                  {(car.ratingCount > 0 ? car.ratingAvg : 5).toFixed(1)}
-                </span>
-                {car.ratingCount > 0 && <span>({car.ratingCount} đánh giá)</span>}
-                {car.location && (
-                  <>
-                    <span className="opacity-50">·</span>
-                    <span className="truncate">{car.location}</span>
-                  </>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShareOpen(true)}
-                  aria-label="Chia sẻ"
-                  title="Chia sẻ"
-                  className="border-border text-muted-foreground hover:text-primary hover:bg-secondary grid size-9 place-items-center rounded-full border transition-colors"
-                >
-                  <Share2 className="size-4" />
-                </button>
-                <FavoriteButton carId={car.id} light className="static size-9 rounded-full" />
-              </div>
-            </div>
-
+            {/* Nơi giao xe. Điểm sao đã chuyển sang nằm cùng hàng "GIÁ THUÊ";
+                nút chia sẻ nằm trên ảnh (điện thoại) và trong bảng chia sẻ. */}
+            {car.location && (
+              <div className="text-muted-foreground mt-1 truncate text-sm">{car.location}</div>
+            )}
           </div>
 
           <div className="border-border bg-card shadow-card max-lg:mb-4 overflow-hidden rounded-2xl border">
             {/* Đầu hộp nền trắng - chỉ giá dùng màu xanh, còn lại trung tính */}
             <div className="border-border border-b px-5 py-5">
-              <div className="flex items-start justify-between gap-3">
+              {/* Nhãn "GIÁ THUÊ" bên trái · điểm đánh giá (và % giảm) bên phải */}
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-muted-foreground inline-flex items-center gap-2 text-[13px] font-bold uppercase">
                   Giá thuê
                 </span>
-                {hasDiscount && (
-                  <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">-{discPct}%</span>
-                )}
+                <span className="flex shrink-0 items-center gap-2">
+                  {hasDiscount && (
+                    <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">-{discPct}%</span>
+                  )}
+                  <span className="text-foreground inline-flex items-center gap-1 text-sm font-bold">
+                    <Star className="size-4 fill-amber-400 text-amber-400" />
+                    {(car.ratingCount > 0 ? car.ratingAvg : 5).toFixed(1)}
+                    {car.ratingCount > 0 && (
+                      <span className="text-muted-foreground font-medium">({car.ratingCount})</span>
+                    )}
+                  </span>
+                </span>
               </div>
               <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 {/* Xe tính giá theo cách khác (VD: chỉ nhận có tài) → hiện ghi chú giá */}
@@ -926,7 +988,12 @@ export function CarDetailView({
       */}
       {createPortal(
       <div
-        className="border-border fixed inset-x-0 z-30 border-t bg-white/95 px-3 py-2.5 backdrop-blur lg:hidden"
+        className={cn(
+          'border-border fixed inset-x-0 z-30 border-t bg-white/95 px-3 py-2.5 backdrop-blur transition-all duration-300 lg:hidden',
+          // Cùng nhịp với nút "lên đầu trang": cuộn quá 400px mới trồi lên.
+          // Phải trượt quá cả chiều cao thanh menu dưới nên dùng 220%.
+          scrolled ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-[220%] opacity-0',
+        )}
         style={{ bottom: 'var(--mnav, 4.6rem)' }}
       >
         <div className="flex items-center gap-2.5">

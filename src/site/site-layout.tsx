@@ -1,6 +1,7 @@
-import { ArrowUp, Clock, Facebook, Mail, MapPin, Phone } from 'lucide-react'
+import { ArrowUp, Clock, Facebook, Mail, MapPin, Phone, Share2, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { Suspense, useEffect, useState } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { SiteHeader } from './site-header'
 import { MobileBottomNav } from './mobile-nav'
 import { ChangePasswordDialog } from '@/site/account/change-password-dialog'
@@ -9,6 +10,7 @@ import { ErrorBoundary } from '@/components/error-boundary'
 import { LogoLoader } from '@/components/logo-loader'
 import { PwaInstallButton } from '@/site/pwa-install'
 import { useSettings } from '@/store/settings'
+import { isRootMobilePage, useMobileBarStore } from '@/site/mobile-bar'
 import { zaloLink } from '@/site/zalo'
 import { ZaloLogo } from '@/site/zalo-icon'
 import { cn } from '@/lib/utils'
@@ -168,6 +170,150 @@ function ContactStrip() {
   )
 }
 
+/** Tên hiển thị của từng trang trên thanh tiêu đề ĐIỆN THOẠI. */
+const MOBILE_TITLES: { match: RegExp; title: string }[] = [
+  { match: /^\/search/, title: 'Kho xe' },
+  { match: /^\/gioi-thieu/, title: 'Giới thiệu' },
+  { match: /^\/dich-vu\/.+/, title: 'Chi tiết dịch vụ' },
+  { match: /^\/dich-vu/, title: 'Dịch vụ' },
+  { match: /^\/tin-tuc\/.+/, title: 'Chi tiết bài viết' },
+  { match: /^\/tin-tuc/, title: 'Tin tức' },
+  { match: /^\/lien-he/, title: 'Liên hệ' },
+  { match: /^\/thu-vien-anh/, title: 'Thư viện ảnh' },
+  { match: /^\/khach-hang/, title: 'Khách hàng' },
+  { match: /^\/chinh-sach-bao-mat/, title: 'Chính sách bảo mật' },
+  { match: /^\/account/, title: 'Tài khoản' },
+]
+
+/**
+ * Thanh trên cùng dành riêng cho ĐIỆN THOẠI (menu chung đã ẩn ở khổ này).
+ *  • Trang chủ: dải navy mờ dần, có logo + hai nút Facebook / Zalo.
+ *  • Trang khác: nút X quay lại + tên trang.
+ *  • Trang chi tiết xe: bỏ qua - trang đó tự vẽ thanh riêng đè lên ảnh.
+ */
+function MobileTopBar() {
+  const s = useSettings((x) => x.settings)
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const bar = useMobileBarStore((x) => x.bar)
+
+  /* Bỏ qua hai trang tự lo phần đầu:
+     • /cars/... : thanh riêng đè trên ảnh xe
+     • /search   : thanh lọc đã dính sẵn trên cùng, thêm nữa là chồng hai tầng */
+  if (/^\/cars\//.test(pathname) || pathname === '/search') return null
+
+  // TRANG CHỦ: dải thương hiệu, không có nút quay lại.
+  if (pathname === '/') {
+    return (
+      /* Banner giờ có lề và bo góc nên dải này KHÔNG đè lên ảnh nữa mà nằm hẳn
+         phía trên. Nền navy đặc, nối liền với dải chuyển sắc nhạt dần của trang
+         chủ ngay bên dưới - không viền, không đường kẻ. */
+      <div className="relative z-40 bg-[#01152F] lg:hidden">
+        <div className="container flex items-center h-20 gap-2">
+          <Link to="/" className="min-w-0 shrink">
+            <img src="/whitelogongang.png" alt={s.companyName} className="h-12 w-auto max-w-[13rem] object-contain" />
+          </Link>
+          <div className="ml-auto flex shrink-0 items-center gap-3 pt-1">
+            {s.facebook && (
+              <a
+                href={s.facebook}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Facebook"
+                className="grid size-8 place-items-center overflow-hidden rounded-full bg-white/15 text-white backdrop-blur"
+              >
+                {s.facebookIcon
+                  ? <img src={s.facebookIcon} alt="" className="size-full object-cover" />
+                  : <Facebook className="size-4 fill-current" />}
+              </a>
+            )}
+            {s.zalo && (
+              <a
+                href={zaloLink(s.zalo)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Chat Zalo"
+                className="grid size-8 place-items-center overflow-hidden rounded-full bg-white"
+              >
+                {s.zaloIcon ? <img src={s.zaloIcon} alt="" className="size-full object-cover" /> : <ZaloLogo className="size-full" />}
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  /* Trang chi tiết tự đặt tên bài / tên dịch vụ (và bật nút chia sẻ nếu là bài
+     viết); các trang còn lại lấy tên chung theo đường dẫn. */
+  const title = bar?.title ?? MOBILE_TITLES.find((t) => t.match.test(pathname))?.title ?? s.companyName
+
+  const share = async () => {
+    const url = window.location.href
+    try {
+      if (navigator.share) return await navigator.share({ title, url })
+      await navigator.clipboard.writeText(url)
+      toast.success('Đã sao chép liên kết')
+    } catch { /* người dùng huỷ */ }
+  }
+
+  /* Mấy trang nằm sẵn ở thanh menu dưới thì không cần nút X - người dùng chỉ
+     việc bấm sang mục khác, đóng lại cũng chẳng biết về đâu. Mấy trang này cũng
+     mặc áo navy đậm rồi nhạt dần xuống nội dung, y như trang chủ. */
+  const rootPage = isRootMobilePage(pathname)
+
+  return (
+    <div
+      className={cn(
+        'z-40 h-[52px] lg:hidden',
+        rootPage
+          // Trang gốc: tên trang to, cuộn đi luôn cùng nội dung (không dính đỉnh).
+          ? 'relative bg-[#01152F] text-white'
+          // Trang chi tiết: chữ nhỏ hơn và dính đỉnh, để nút đóng lúc nào cũng trong tầm tay.
+          : 'border-border sticky top-0 border-b bg-white/95 backdrop-blur',
+      )}
+    >
+      <div className="flex h-full items-center gap-4 py-3 px-2">
+        {rootPage ? (
+          <span className="size-9 shrink-0" />
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Đóng"
+            className="text-foreground bg-gray-100 grid size-9 shrink-0 place-items-center rounded-full"
+          >
+            <X className="size-5" />
+          </button>
+        )}
+        {/* Tiêu đề căn giữa: tên bài để nguyên hoa-thường, tên trang thì IN HOA. */}
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-center font-extrabold',
+            rootPage ? 'text-[20px]' : 'text-[18px]',
+            !bar && 'uppercase',
+          )}
+        >
+          {title}
+        </span>
+        {bar?.share ? (
+          <button
+            type="button"
+            onClick={() => void share()}
+            aria-label="Chia sẻ"
+            className="text-foreground bg-gray-100 grid size-9 shrink-0 place-items-center rounded-full"
+          >
+            <Share2 className="size-[18px]" />
+          </button>
+        ) : (
+          // Ô trống cùng bề ngang nút X để tiêu đề nằm chính giữa.
+          <span className="size-9 shrink-0" />
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function SiteLayout() {
   const s = useSettings((x) => x.settings)
   const { pathname } = useLocation()
@@ -188,6 +334,8 @@ export function SiteLayout() {
   return (
     <div className="flex min-h-screen flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
       <SiteHeader />
+      {/* Điện thoại dùng thanh riêng gọn hơn; menu chung chỉ còn ở máy tính. */}
+      <MobileTopBar />
       <main className="flex-1">
         <ErrorBoundary>
           {/* Lần đầu vào một trang phải tải mã trang đó → hiện logo thay vòng xoay */}

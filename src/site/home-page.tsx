@@ -8,7 +8,6 @@ import { fetchPublishedPosts, type Post } from '@/features/content/api'
 import { useSettings } from '@/store/settings'
 import { usePageMeta, useJsonLd } from '@/hooks/use-page-meta'
 import { useVehicleTypes } from '@/features/catalog/hooks/use-catalog'
-import { useIsMobile } from '@/hooks/use-is-mobile'
 import { BrandMarquee } from '@/site/brand-marquee'
 import { ArrowButton, FeatureImage, SectionShell } from '@/site/parts'
 import { Reveal, RevealGroup } from '@/components/motion'
@@ -42,7 +41,11 @@ export function HomePage() {
   return (
     <div className="bg-white">
       {/* banner → 3 dịch vụ → giới thiệu → cam kết → hãng xe → các dòng xe → tin tức */}
-      <Hero />
+      {/* Nền navy đậm ở trên nhạt dần xuống trắng - nối thẳng với dải logo phía
+          trên (điện thoại), khung banner nổi lên giữa vùng chuyển sắc này. */}
+      <div className="bg-[linear-gradient(180deg,#01152F_0%,rgba(1,21,47,0.55)_38%,rgba(1,21,47,0.14)_70%,rgba(1,21,47,0)_100%)]">
+        <Hero />
+      </div>
       <ValueSection />
       <ServiceStrip />
     
@@ -73,6 +76,7 @@ export function HomePage() {
         query={{ minPrice: '1700000' }}
         pick="expensive"
         preferSeats={4}
+        noPrice="first"
       />
       <NewsSection />
     </div>
@@ -118,9 +122,54 @@ function Hero() {
 
   const go = (next: number) => setI((next + total) % total)
 
-  // Điện thoại: banner tràn hết bề ngang, không viền, không bo góc.
-  const wrap = 'container py-3 max-sm:px-0 max-sm:pb-0 max-sm:pt-0'
-  const frame = 'relative overflow-hidden bg-secondary max-sm:rounded-none max-sm:border-0 border-border rounded-2xl border'
+  /* VUỐT ĐỔI ẢNH TRÊN ĐIỆN THOẠI.
+     Bản trước chỉ có nút qua/lại (đã ẩn ở khổ nhỏ) nên trên điện thoại banner
+     chỉ tự chạy, vuốt không ăn. Ở đây bắt sự kiện chạm ở tầng DOM:
+     - Nghiêng NGANG  → chặn cuộn trang, thả tay thì đổi ảnh.
+     - Nghiêng DỌC    → để nguyên cho trang cuộn như thường. */
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el || total <= 1) return
+
+    let sx = 0, sy = 0, dx = 0
+    let axis: '' | 'x' | 'y' = ''
+
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0]
+      sx = t.clientX; sy = t.clientY; dx = 0; axis = ''
+      setPaused(true)
+    }
+    const onMove = (e: TouchEvent) => {
+      const t = e.touches[0]
+      dx = t.clientX - sx
+      const dy = t.clientY - sy
+      if (!axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      }
+      if (axis === 'x') e.preventDefault()
+    }
+    const onEnd = () => {
+      // Vuốt đủ mạnh (>48px) mới coi là muốn đổi ảnh.
+      if (axis === 'x' && Math.abs(dx) > 48) setI((prev) => (prev + (dx < 0 ? 1 : -1) + total) % total)
+      setPaused(false)
+    }
+
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchmove', onMove, { passive: false })
+    el.addEventListener('touchend', onEnd, { passive: true })
+    el.addEventListener('touchcancel', onEnd, { passive: true })
+    return () => {
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+      el.removeEventListener('touchend', onEnd)
+      el.removeEventListener('touchcancel', onEnd)
+    }
+  }, [total])
+
+  // Banner luôn có lề hai bên, bo góc và viền mảnh - kể cả trên điện thoại.
+  const wrap = 'container pb-3 pt-3'
+  const frame = 'border-border bg-secondary relative overflow-hidden rounded-2xl border shadow-[0_10px_30px_-22px_rgba(2,13,29,0.5)]'
 
   // Cấu hình chưa về: giữ đúng chỗ bằng khung chờ, đỡ giật bố cục.
   if (!settingsLoaded) {
@@ -217,14 +266,21 @@ function ServiceStrip() {
 
   return (
     <div className="container py-6 md:pb-8 md:pt-8">
-      {/* Điện thoại: xem một ảnh rồi trượt sang ảnh kế. Máy tính: 3 ảnh một hàng. */}
-      <RevealGroup className={cn(RAIL, 'grid gap-4 sm:grid-cols-3')}>
+      {/* Điện thoại: có tiêu đề khối cho rõ đây là dịch vụ gì */}
+      <h2 className="mb-3 text-[1.05rem] font-extrabold uppercase sm:hidden">Dịch vụ tại Bình An Car</h2>
+      {/* Điện thoại: xem một ảnh rồi trượt sang ảnh kế (ảnh nhỏ hơn để thấy được
+          ảnh kế bên). Máy tính: 3 ảnh một hàng. */}
+      <RevealGroup className={cn(RAIL, 'grid gap-4 max-sm:gap-3 sm:grid-cols-3')}>
         {list.map((p) => (
           <Link
             key={p.id}
             to={`/dich-vu/${p.slug}`}
             title={p.title}
-            className={cn(RAIL_ITEM, 'group border-border bg-muted block overflow-hidden rounded-2xl border transition hover:shadow-[0_18px_40px_-28px_rgba(0,17,73,0.45)]')}
+            className={cn(
+              RAIL_ITEM,
+              'group border-border bg-muted block overflow-hidden rounded-2xl border transition hover:shadow-[0_18px_40px_-28px_rgba(0,17,73,0.45)]',
+              'max-sm:w-[70%]', // ảnh nhỏ lại, hé thấy ảnh kế bên
+            )}
           >
             <div className="relative h-full">
               {p.coverUrl ? (
@@ -266,46 +322,16 @@ const RAIL_ITEM = 'max-sm:w-[86%] max-sm:shrink-0 max-sm:snap-center'
  */
 function ValueSection() {
   const s = useSettings((x) => x.settings)
-  const isMobile = useIsMobile()
-  const railRef = useRef<HTMLDivElement>(null)
-
-  /* Điện thoại: kéo ngang KHÔNG BAO GIỜ hết - nhân ba danh sách rồi khi trượt
-     quá một phần ba thì lặng lẽ nhảy về đoạn giữa. Người dùng chỉ thấy dải
-     chạy vòng vô tận, không thấy điểm đầu hay điểm cuối. */
-  useEffect(() => {
-    const el = railRef.current
-    if (!el || !isMobile) return
-    let raf = 0
-    const jumpToMiddle = () => { el.scrollLeft = el.scrollWidth / 3 }
-    // Đợi bố cục xong mới đặt vị trí ban đầu.
-    raf = requestAnimationFrame(jumpToMiddle)
-
-    const onScroll = () => {
-      const part = el.scrollWidth / 3
-      if (el.scrollLeft >= part * 2) el.scrollLeft -= part
-      else if (el.scrollLeft <= part * 0.02) el.scrollLeft += part
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => { cancelAnimationFrame(raf); el.removeEventListener('scroll', onScroll) }
-  }, [isMobile, s.homeValues.length])
-
   if (!s.homeValues.length) return null
 
-  // Máy tính giữ nguyên 4 thẻ; điện thoại nhân ba để chạy vòng.
-  const items = isMobile ? [...s.homeValues, ...s.homeValues, ...s.homeValues] : s.homeValues
+  const items = s.homeValues
 
   return (
     <section className="bg-white">
       <div className="container pt-4 md:pt-4">
-        {/* Mỗi cam kết một khung riêng. Điện thoại: kéo ngang từng thẻ. */}
-        {/* Không dùng snap ở dải này: chạy vòng vô tận nên "hít" từng thẻ sẽ
-            giằng nhau với đoạn nhảy vị trí. */}
-        <div
-          ref={railRef}
-          className={cn(
-            'no-scrollbar grid gap-4 max-sm:-mx-4 max-sm:flex max-sm:overflow-x-auto max-sm:px-4 sm:grid-cols-2 lg:grid-cols-4',
-          )}
-        >
+        {/* Mỗi cam kết một khung riêng. Điện thoại: kéo ngang từng thẻ, hết
+            danh sách là dừng (không chạy vòng vô tận nữa). */}
+        <div className={cn(RAIL, 'grid gap-4 sm:grid-cols-2 lg:grid-cols-4')}>
           {items.map((v, i) => {
             const Icon = VALUE_ICONS[i % VALUE_ICONS.length]
             return (
@@ -313,7 +339,7 @@ function ValueSection() {
                 key={i}
                 className={cn(
                   // Nền navy pha rất nhạt, không viền - mềm mắt hơn thẻ trắng viền xám.
-                  'group flex items-start gap-3.5 rounded-2xl p-5 max-sm:gap-3 max-sm:p-4',
+                  'group flex items-center gap-3.5 rounded-2xl p-5 max-sm:gap-3 max-sm:p-3',
                   VALUE_CARD,
                   RAIL_ITEM,
                 )}
@@ -322,8 +348,8 @@ function ValueSection() {
                   <Icon className="size-6 max-sm:size-5" />
                 </span>
                 <span className="min-w-0">
-                  <span className="text-foreground block text-base font-extrabold leading-snug max-sm:text-sm">{v.title}</span>
-                  <span className="text-foreground/65 mt-1.5 block text-[13px] leading-relaxed max-sm:text-xs">{v.desc}</span>
+                  <span className="text-foreground block text-base font-extrabold leading-snug max-sm:text-base">{v.title}</span>
+                  <span className="text-foreground block text-[13px] leading-relaxed max-sm:text-xs">{v.desc}</span>
                 </span>
               </div>
             )
@@ -360,7 +386,7 @@ function AboutSection() {
           <Reveal>
             <div className="relative">
               {/* Viền nhấn vàng lệch phía sau ảnh - tạo chiều sâu trên nền tối */}
-              <span aria-hidden className="pointer-events-none absolute inset-0 translate-x-3 translate-y-3 rounded-2xl border border-[#C49D47]/50" />
+              <span aria-hidden className="pointer-events-none absolute inset-0 translate-x-3 translate-y-3 rounded-2xl border border-[#fff]/70" />
               <div className="relative aspect-[15/10] overflow-hidden rounded-2xl border border-white/15 bg-white/5">
                 {about.image ? (
                   <FadeImg src={about.image} alt={about.title} className="size-full object-cover" />
@@ -431,6 +457,8 @@ function useCategoryCars(
   pick: Pick = 'newest',
   preferSeats?: number,
   excludeTypeId?: string,
+  /** 'exclude' = bỏ xe chưa đặt giá; 'first' = xếp chúng lên đầu (khối xe sang). */
+  noPrice: 'exclude' | 'first' = 'exclude',
 ): CarListItem[] {
   const [cars, setCars] = useState<CarListItem[]>([])
   // Khoá theo nội dung bộ lọc để không nạp lại mỗi lần render.
@@ -441,7 +469,12 @@ function useCategoryCars(
       .then((all) => {
         if (!alive) return
         // Bỏ hẳn một loại xe (dùng cho khối 7 chỗ: không lấy MPV gầm thấp).
-        const raw = excludeTypeId ? all.filter((c) => c.vehicle_type_id !== excludeTypeId) : all
+        const base = excludeTypeId ? all.filter((c) => c.vehicle_type_id !== excludeTypeId) : all
+        // Xe chưa đặt giá ("Liên hệ") tách riêng: bộ lọc coi giá là 0 nên nếu để
+        // lẫn sẽ rơi nhầm vào các khối giá thấp.
+        const hasPrice = (c: (typeof base)[number]) => (c.daily_price ?? 0) > 0
+        const raw = base.filter(hasPrice)
+
         let list = filterCars(raw, {
           ...(JSON.parse(key) as SearchQuery),
           sort: pick === 'expensive' ? 'price_desc' : 'newest',
@@ -456,11 +489,17 @@ function useCategoryCars(
           list = [...list.filter((c) => c.seats === preferSeats), ...list.filter((c) => c.seats !== preferSeats)]
         }
 
+        // Khối xe sang: xe báo giá "Liên hệ" cũng là hàng cao cấp → luôn đứng
+        // đầu khối, xếp sau bước ưu tiên số chỗ để chắc chắn không bị đẩy ra.
+        if (noPrice === 'first') {
+          list = [...base.filter((c) => !hasPrice(c)).map(mapListItem), ...list]
+        }
+
         setCars(list.slice(0, limit))
       })
       .catch(() => alive && setCars([]))
     return () => { alive = false }
-  }, [key, limit, pick, preferSeats, excludeTypeId])
+  }, [key, limit, pick, preferSeats, excludeTypeId, noPrice])
   return cars
 }
 
@@ -501,7 +540,8 @@ function BlockHead({
 /* ------------------------- CÁC DÒNG XE ------------------------- */
 /** Một khối xe: đầu khối + 4 xe (một hàng ở máy tính). */
 function CarBlock({
-  eyebrow, title, to, linkText, query, tone = 'white', pick = 'newest', limit = 4, preferSeats, excludeTypeId,
+  eyebrow, title, to, linkText, query, tone = 'white', pick = 'newest', limit = 4,
+  preferSeats, excludeTypeId, noPrice = 'exclude',
 }: {
   eyebrow: string
   title: string
@@ -516,8 +556,10 @@ function CarBlock({
   preferSeats?: number
   /** Bỏ hẳn một loại xe khỏi khối (tránh trùng với khối khác). */
   excludeTypeId?: string
+  /** Xe chưa đặt giá ("Liên hệ"): bỏ qua, hay xếp lên đầu (khối xe sang). */
+  noPrice?: 'exclude' | 'first'
 }) {
-  const cars = useCategoryCars(query, limit, pick, preferSeats, excludeTypeId)
+  const cars = useCategoryCars(query, limit, pick, preferSeats, excludeTypeId, noPrice)
   if (!cars.length) return null
   return (
     <section

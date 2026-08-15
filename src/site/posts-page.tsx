@@ -11,6 +11,7 @@ import type { CarListItem } from '@/features/cars/types'
 import { TRANSMISSION_LABELS } from '@/features/cars/constants'
 import { formatPrice } from '@/lib/format'
 import { usePageMeta } from '@/hooks/use-page-meta'
+import { useMobileBar } from '@/site/mobile-bar'
 import { useSettings } from '@/store/settings'
 import { Button } from '@/components/ui/button'
 import { NotFoundPage } from '@/site/not-found-page'
@@ -45,8 +46,8 @@ const fmtDate = (iso?: string | null) => {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 }
 
-/** Khung trắng dùng chung cho các khối của trang bài viết (điện thoại thì bỏ khung). */
-const CARD = 'border-border bg-card shadow-card max-lg:rounded-none max-lg:border-0 max-lg:p-0 max-lg:shadow-none rounded-2xl border p-6 sm:p-8'
+/** Khung trắng dùng chung cho các khối của trang bài viết. */
+const CARD = 'border-border bg-card shadow-card rounded-2xl border p-4 sm:p-8'
 
 /** Ảnh bìa - không có thì vẽ biểu tượng mờ cho đỡ trống. */
 function Cover({ post, isService, className }: { post: Post; isService?: boolean; className?: string }) {
@@ -99,31 +100,38 @@ function PostRow({ post, to, showDate }: { post: Post; to: string; showDate?: bo
  *   phải tin đọc rồi thôi.
  */
 function PostListItem({ post, to, isService }: { post: Post; to: string; isService: boolean }) {
-  // Dịch vụ xếp 2 cột nên ảnh nằm TRÊN, chữ nằm dưới. Tin tức vẫn ảnh trái - chữ phải.
+  /* ĐIỆN THOẠI: luôn là dòng danh sách - ảnh bên trái, chữ bên phải, đọc lướt
+     nhanh và không tốn nguyên màn hình cho mỗi mục.
+     MÁY TÍNH: dịch vụ xếp 2 cột nên ảnh nằm trên; tin tức vẫn ảnh trái. */
   return (
     <article className="border-border bg-card group overflow-hidden rounded-2xl border transition hover:shadow-md">
-      <Link to={to} className={cn('flex flex-col', !isService && 'sm:flex-row')}>
+      <Link to={to} className={cn('flex', isService ? 'sm:flex-col' : 'sm:flex-row')}>
         <Cover
           post={post}
           isService={isService}
-          className={cn('aspect-[16/10]', isService ? 'sm:aspect-[16/9]' : 'sm:aspect-[4/3] sm:w-[15rem] sm:shrink-0')}
+          className={cn(
+            'aspect-[4/3] w-[38%] shrink-0 sm:w-auto',
+            isService ? 'sm:aspect-[16/9] sm:w-full' : 'sm:w-[15rem] sm:shrink-0',
+          )}
         />
-        <div className="min-w-0 flex-1 p-4 sm:p-5">
+        <div className="min-w-0 flex-1 p-3 sm:p-5">
           {!isService && post.publishedAt && (
-            <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
+            <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[11px] sm:text-xs">
               <CalendarDays className="size-3.5" /> {fmtDate(post.publishedAt)}
             </span>
           )}
           <h2
             className={cn(
               'group-hover:text-primary line-clamp-2 font-extrabold leading-snug transition-colors',
-              isService ? 'text-[1.125rem] md:text-[1.25rem]' : 'mt-1.5 text-[17px] md:text-[1.125rem]',
+              isService ? 'text-[15px] sm:text-[1.125rem] md:text-[1.25rem]' : 'mt-1 text-[15px] sm:mt-1.5 sm:text-[17px] md:text-[1.125rem]',
             )}
           >
             {post.title}
           </h2>
           {post.excerpt && (
-            <p className="text-muted-foreground mt-2 line-clamp-2 text-sm leading-relaxed">{post.excerpt}</p>
+            <p className="text-muted-foreground mt-1.5 line-clamp-2 text-[13px] leading-relaxed sm:mt-2 sm:text-sm">
+              {post.excerpt}
+            </p>
           )}
         </div>
       </Link>
@@ -306,6 +314,65 @@ export function StickyAside({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * Thanh phân trang gọn: lùi/tiến + số trang.
+ * Nhiều trang thì rút gọn kiểu 1 … 4 5 6 … 12 để không tràn hàng.
+ */
+function Pager({ page, total, onChange }: { page: number; total: number; onChange: (n: number) => void }) {
+  if (total <= 1) return null
+
+  // Luôn giữ trang đầu, trang cuối và vùng quanh trang hiện tại.
+  const nums: (number | '…')[] = []
+  for (let i = 1; i <= total; i++) {
+    if (i === 1 || i === total || Math.abs(i - page) <= 1) nums.push(i)
+    else if (nums[nums.length - 1] !== '…') nums.push('…')
+  }
+
+  const btn = 'grid h-9 min-w-9 place-items-center rounded-lg border px-2.5 text-sm font-bold transition'
+
+  return (
+    <nav aria-label="Phân trang" className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => onChange(page - 1)}
+        disabled={page <= 1}
+        aria-label="Trang trước"
+        className={cn(btn, 'border-border bg-white disabled:pointer-events-none disabled:opacity-40 hover:border-primary/50')}
+      >
+        <ArrowLeft className="size-4" />
+      </button>
+
+      {nums.map((n, i) =>
+        n === '…' ? (
+          <span key={`gap-${i}`} className="text-muted-foreground px-1 text-sm">…</span>
+        ) : (
+          <button
+            key={n}
+            type="button"
+            onClick={() => onChange(n)}
+            aria-current={n === page ? 'page' : undefined}
+            className={cn(btn, n === page
+              ? 'border-primary bg-primary text-white'
+              : 'border-border hover:border-primary/50 bg-white')}
+          >
+            {n}
+          </button>
+        ),
+      )}
+
+      <button
+        type="button"
+        onClick={() => onChange(page + 1)}
+        disabled={page >= total}
+        aria-label="Trang sau"
+        className={cn(btn, 'border-border bg-white disabled:pointer-events-none disabled:opacity-40 hover:border-primary/50')}
+      >
+        <ArrowRight className="size-4" />
+      </button>
+    </nav>
+  )
+}
+
 /* ==================== DANH SÁCH BÀI ==================== */
 export function PostListPage({ type }: { type: PostType }) {
   const meta = META[type]
@@ -313,6 +380,8 @@ export function PostListPage({ type }: { type: PostType }) {
   const isService = type === 'service'
   const s = useSettings((x) => x.settings)
   const [list, setList] = useState<Post[] | null>(null)
+  const [page, setPage] = useState(1)
+  const listTopRef = useRef<HTMLDivElement>(null)
 
   usePageMeta({
     title: `${meta.title} - ${s.companyName}`,
@@ -321,8 +390,21 @@ export function PostListPage({ type }: { type: PostType }) {
 
   useEffect(() => {
     setList(null)
+    setPage(1)
     fetchPublishedPosts(type).then(setList).catch(() => setList([]))
   }, [type])
+
+  // Dịch vụ xếp 2 cột nên mỗi trang 8 mục cho chẵn; tin tức 1 cột thì 6.
+  const perPage = isService ? 8 : 6
+  const totalPages = Math.max(1, Math.ceil((list?.length ?? 0) / perPage))
+  const current = Math.min(page, totalPages)
+  const pageItems = (list ?? []).slice((current - 1) * perPage, current * perPage)
+
+  const goPage = (n: number) => {
+    setPage(n)
+    // Nhảy về đầu danh sách chứ không phải đầu trang - đỡ mất phương hướng.
+    listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
     <PageBg>
@@ -332,7 +414,7 @@ export function PostListPage({ type }: { type: PostType }) {
       <div className="container py-4 md:py-8">
         <PageTitle title={meta.title} lead={meta.lead} />
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+        <div ref={listTopRef} className="grid scroll-mt-24 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
           <div className="min-w-0">
             {list === null ? (
               <LogoLoader className="min-h-[40vh]" />
@@ -342,11 +424,14 @@ export function PostListPage({ type }: { type: PostType }) {
                 {meta.empty}
               </div>
             ) : (
-              <div className={cn(isService ? 'grid gap-4 sm:grid-cols-2' : 'space-y-4')}>
-                {list.map((p) => (
-                  <PostListItem key={p.id} post={p} to={`${meta.path}/${p.slug}`} isService={isService} />
-                ))}
-              </div>
+              <>
+                <div className={cn(isService ? 'grid gap-4 sm:grid-cols-2' : 'space-y-4')}>
+                  {pageItems.map((p) => (
+                    <PostListItem key={p.id} post={p} to={`${meta.path}/${p.slug}`} isService={isService} />
+                  ))}
+                </div>
+                <Pager page={current} total={totalPages} onChange={goPage} />
+              </>
             )}
           </div>
 
@@ -378,6 +463,10 @@ export function PostDetailPage({ type }: { type: PostType }) {
     image: post && post !== 'loading' ? post.coverUrl : undefined,
   })
 
+  /* Điện thoại: thanh trên cùng hiện đúng tên bài / tên dịch vụ thay vì chữ
+     "Chi tiết…"; riêng bài viết có thêm nút chia sẻ bên phải. */
+  useMobileBar(post && post !== 'loading' ? { title: post.title, share: !isService } : null)
+
   useEffect(() => {
     setPost('loading')
     window.scrollTo({ top: 0 })
@@ -387,10 +476,14 @@ export function PostDetailPage({ type }: { type: PostType }) {
 
   // Cột phải gợi ý tối đa 6 bài khác.
   const more = all.filter((p) => p.slug !== slug).slice(0, 6)
-  // Bài liền kề theo đúng thứ tự đang hiển thị ở trang danh sách.
+
+  /* Bài trước / bài tiếp theo: LUÔN có đủ hai nút.
+     Đang ở bài đầu thì "bài trước" vòng về bài cuối và ngược lại - nhờ vậy
+     không còn cảnh một bên trống trơn. Chỉ 1 bài trong mục thì bỏ cả hai. */
   const idx = all.findIndex((p) => p.slug === slug)
-  const prev = idx > 0 ? all[idx - 1] : null
-  const next = idx >= 0 && idx < all.length - 1 ? all[idx + 1] : null
+  const enough = all.length > 1 && idx >= 0
+  const prev = enough ? all[(idx - 1 + all.length) % all.length] : null
+  const next = enough ? all[(idx + 1) % all.length] : null
 
   if (post === 'loading') {
     return <LogoLoader />
@@ -414,39 +507,44 @@ export function PostDetailPage({ type }: { type: PostType }) {
               >
                 <ArrowLeft className="size-4" /> Tất cả {meta.title.toLowerCase()}
               </Link> */}
-              <h1 className="text-[1.75rem] font-extrabold leading-[1.2] md:text-[2.125rem]">{post.title}</h1>
+              <h1 className="text-[1.375rem] font-extrabold leading-[1.25] sm:text-[1.75rem] sm:leading-[1.2] md:text-[2.125rem]">
+                {post.title}
+              </h1>
               {/* Ngày đăng bên trái - cụm chia sẻ dồn sang phải cùng một hàng.
-                  Trang dịch vụ không có ngày đăng lẫn nút chia sẻ. */}
+                  Điện thoại: thanh trên cùng đã có nút chia sẻ nên bỏ cụm này đi
+                  cho đỡ rối. Trang dịch vụ không có ngày đăng lẫn nút chia sẻ. */}
               {!isService && (
-                <div className="text-muted-foreground mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 text-sm">
+                <div className="text-muted-foreground mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 text-[13px] sm:mt-3 sm:text-sm">
                   {post.publishedAt ? (
                     <span className="inline-flex items-center gap-1.5">
                       <CalendarDays className="size-4" /> {fmtDate(post.publishedAt)}
                     </span>
                   ) : <span />}
-                  <ShareRow title={post.title} />
+                  <div className="max-sm:hidden">
+                    <ShareRow title={post.title} />
+                  </div>
                 </div>
               )}
               {/* Không lặp lại mô tả ngắn ở trang chi tiết - nó chỉ dùng cho
                   danh sách và thẻ chia sẻ, đọc lại ngay trên thân bài là thừa. */}
-              <span className="bg-border mt-6 block h-px w-full" />
+              <span className="bg-border mt-4 block h-px w-full sm:mt-6" />
 
               {post.coverUrl && (
-                <div className="bg-muted mt-7 overflow-hidden rounded-xl">
+                <div className="bg-muted mt-4 overflow-hidden rounded-xl sm:mt-7">
                   <img src={post.coverUrl} alt={post.title} className="max-h-[26rem] w-full object-cover" />
                 </div>
               )}
 
               {/* Thân bài: có khối thì hiển thị theo khối, bài cũ vẫn dùng HTML */}
               {post.blocks?.length ? (
-                <PostBlocks blocks={post.blocks} className="mt-7" />
+                <PostBlocks blocks={post.blocks} className="mt-5 sm:mt-7" />
               ) : (
-                <div className="prose-bac mt-7" dangerouslySetInnerHTML={{ __html: post.content }} />
+                <div className="prose-bac mt-5 sm:mt-7" dangerouslySetInnerHTML={{ __html: post.content }} />
               )}
 
               {/* Chia sẻ lần nữa ở cuối bài - đọc xong mới là lúc muốn gửi cho người khác */}
               {!isService && (
-                <div className="border-border mt-10 flex flex-wrap items-center justify-between gap-3 border-t pt-6">
+                <div className="border-border mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-6 sm:mt-10">
                   <span className="text-muted-foreground text-sm">Thấy bài viết hữu ích? Gửi cho bạn bè nhé.</span>
                   <ShareRow title={post.title} />
                 </div>
@@ -455,30 +553,26 @@ export function PostDetailPage({ type }: { type: PostType }) {
               {/* Chuyển nhanh sang bài liền kề, đúng thứ tự ở trang danh sách */}
               {/* Luôn chia đôi hai bên, kể cả trên điện thoại. min-w-0 để tiêu đề
                   dài bị cắt bằng ... chứ không đẩy rộng ô ra ngoài màn hình. */}
-              {(prev || next) && (
+              {prev && next && (
                 <div className="mt-5 grid grid-cols-2 gap-2.5">
-                  {prev ? (
-                    <Link
-                      to={`${meta.path}/${prev.slug}`}
-                      className="border-border hover:border-primary/50 hover:bg-secondary/40 group min-w-0 rounded-xl border px-3 py-2.5 transition"
-                    >
-                      <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide">
-                        <ArrowLeft className="size-3" /> Bài trước
-                      </span>
-                      <span className="group-hover:text-primary mt-0.5 block truncate text-[13px] font-bold transition-colors">{prev.title}</span>
-                    </Link>
-                  ) : <span />}
-                  {next && (
-                    <Link
-                      to={`${meta.path}/${next.slug}`}
-                      className="border-border hover:border-primary/50 hover:bg-secondary/40 group col-start-2 min-w-0 rounded-xl border px-3 py-2.5 text-right transition"
-                    >
-                      <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide">
-                        Bài tiếp theo <ArrowRight className="size-3" />
-                      </span>
-                      <span className="group-hover:text-primary mt-0.5 block truncate text-[13px] font-bold transition-colors">{next.title}</span>
-                    </Link>
-                  )}
+                  <Link
+                    to={`${meta.path}/${prev.slug}`}
+                    className="border-border hover:border-primary/50 hover:bg-secondary/40 group min-w-0 rounded-xl border px-3 py-2.5 transition"
+                  >
+                    <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide">
+                      <ArrowLeft className="size-3" /> {isService ? 'Dịch vụ trước' : 'Bài trước'}
+                    </span>
+                    <span className="group-hover:text-primary mt-0.5 block truncate text-[13px] font-bold transition-colors">{prev.title}</span>
+                  </Link>
+                  <Link
+                    to={`${meta.path}/${next.slug}`}
+                    className="border-border hover:border-primary/50 hover:bg-secondary/40 group col-start-2 min-w-0 rounded-xl border px-3 py-2.5 text-right transition"
+                  >
+                    <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide">
+                      {isService ? 'Dịch vụ tiếp theo' : 'Bài tiếp theo'} <ArrowRight className="size-3" />
+                    </span>
+                    <span className="group-hover:text-primary mt-0.5 block truncate text-[13px] font-bold transition-colors">{next.title}</span>
+                  </Link>
                 </div>
               )}
 
@@ -503,20 +597,26 @@ export function PostDetailPage({ type }: { type: PostType }) {
 
           {/* Cột phải: bài liên quan + xe mới nhất. Cuộn theo nội dung bên trái. */}
           <StickyAside>
-            <SideBox title={isService ? 'Dịch vụ khác' : 'Bài viết liên quan'} icon={isService ? Wrench : Newspaper}>
-              {more.length > 0 ? (
-                <div className="divide-border mt-3 divide-y">
-                  {more.map((p) => (
-                    <PostRow key={p.id} post={p} to={`${meta.path}/${p.slug}`} />
-                  ))}
-                </div>
-              ) : (
-                <div className="border-border text-muted-foreground mt-3 rounded-xl border border-dashed px-4 py-8 text-center text-sm">
-                  <FileText className="mx-auto mb-2 size-6 opacity-40" />
-                  Không tìm thấy {isService ? 'dịch vụ' : 'bài viết'} nào khác.
-                </div>
-              )}
-            </SideBox>
+            {/* Trang dịch vụ: hai nút trước/sau đã dẫn qua các dịch vụ khác rồi,
+                nên cột phải dành chỗ cho tin tức thay vì lặp lại danh sách dịch vụ. */}
+            {isService ? (
+              <LatestPostsBox type="news" limit={6} title="Bài viết mới nhất" />
+            ) : (
+              <SideBox title="Bài viết liên quan" icon={Newspaper}>
+                {more.length > 0 ? (
+                  <div className="divide-border mt-3 divide-y">
+                    {more.map((p) => (
+                      <PostRow key={p.id} post={p} to={`${meta.path}/${p.slug}`} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="border-border text-muted-foreground mt-3 rounded-xl border border-dashed px-4 py-8 text-center text-sm">
+                    <FileText className="mx-auto mb-2 size-6 opacity-40" />
+                    Không tìm thấy bài viết nào khác.
+                  </div>
+                )}
+              </SideBox>
+            )}
 
             <CarStoreBox limit={5} />
           </StickyAside>
