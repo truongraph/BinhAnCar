@@ -44,10 +44,30 @@ export function PwaInstallButton({ className }: { className?: string }) {
     className,
   )
 
-  // iPhone/iPad → mở hướng dẫn
-  if (isIOS) {
+  // Android / máy tính: gọi thẳng hộp thoại cài của trình duyệt.
+  if (!isIOS) {
     return (
-      <>
+      <button
+        type="button"
+        className={btnCls}
+        onClick={async () => {
+          deferred?.prompt()
+          const res = await deferred?.userChoice
+          // Đã cài hoặc đã từ chối thì sự kiện dùng một lần này hết hiệu lực.
+          if (res) setDeferred(null)
+        }}
+      >
+        <Download className="size-4" /> Cài ứng dụng
+      </button>
+    )
+  }
+
+  // iPhone/iPad → mở hướng dẫn
+  return (
+    <>
+      <button type="button" className={btnCls} onClick={() => setShowIosHelp(true)}>
+        <Download className="size-4" /> Cài ứng dụng
+      </button>
 
         <Dialog open={showIosHelp} onOpenChange={setShowIosHelp}>
           <DialogContent className="max-w-sm" allowBackdropClose>
@@ -73,7 +93,6 @@ export function PwaInstallButton({ className }: { className?: string }) {
             </DialogBody>
           </DialogContent>
         </Dialog>
-      </>
-    )
-  }
+    </>
+  )
 }

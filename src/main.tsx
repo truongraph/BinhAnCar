@@ -23,15 +23,37 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </React.StrictMode>,
 )
 
-// Dọn sạch PWA: huỷ đăng ký toàn bộ Service Worker + xoá cache cũ.
-// Người dùng sẽ luôn nhận file mới nhất mà không cần Ctrl+Shift+R.
+/* =====================================================================
+   CÀI NHƯ ỨNG DỤNG (PWA) + TỰ CẬP NHẬT
+   Service Worker ở /sw.js lấy trang theo kiểu "mạng trước", nên bản đã cài trên
+   máy luôn ăn theo website. Ở đây lo phần đăng ký và nạp lại khi có bản mới:
+   • Mỗi lần mở app và mỗi giờ một lần → hỏi xem có bản mới không.
+   • Quay lại app (chuyển từ nền lên) cũng hỏi lại ngay.
+   • Bản mới tiếp quản → tải lại trang MỘT lần cho chắc chắn dùng mã mới.
+   Chỉ chạy ở bản đã phát hành; lúc lập trình (dev) không đăng ký để khỏi vướng.
+   ===================================================================== */
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => {
-    regs.forEach((reg) => reg.unregister())
-  })
-}
-if ('caches' in window) {
-  caches.keys().then((keys) => {
-    keys.forEach((key) => caches.delete(key))
-  })
+  if (import.meta.env.PROD) {
+    // Đã có SW điều khiển sẵn từ trước → lần đổi ca sau này mới cần nạp lại.
+    const hadController = !!navigator.serviceWorker.controller
+    let reloading = false
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return
+      reloading = true
+      window.location.reload()
+    })
+
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').then((reg) => {
+        const check = () => { void reg.update() }
+        check()
+        setInterval(check, 60 * 60 * 1000)
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
+      }).catch(() => { /* trình duyệt chặn thì thôi, web vẫn chạy bình thường */ })
+    })
+  } else {
+    // Bản đang lập trình: gỡ sạch cho khỏi phục vụ mã cũ.
+    navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()))
+    if ('caches' in window) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)))
+  }
 }
