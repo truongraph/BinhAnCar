@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 470 104" width="470" height="104" role="img" aria-label="Bình An Car - Cho thuê xe tự lái">
+  <!-- Logo chữ TẠM cho Bình An Car. Thay bằng file thật tại Admin → Cấu hình website → Logo. -->
+  <g transform="translate(2 10) scale(0.1640625)">
+    <rect width="512" height="512" rx="104" fill="#011F52"/>
+    <path fill="#C49D47" d="M100 300 L100 268 Q100 254 114 250 L176 236 L212 200 Q218 192 230 192 L320 192 Q334 192 342 202 L380 246 L402 252 Q416 256 416 270 L416 300 Q416 308 408 308 L380 308 A36 36 0 0 0 308 308 L214 308 A36 36 0 0 0 142 308 L108 308 Q100 308 100 300 Z"/>
+    <path fill="#011F52" d="M224 240 L250 210 L288 210 L288 240 Z"/>
+    <path fill="#011F52" d="M302 210 L322 210 L350 240 L302 240 Z"/>
+    <circle cx="178" cy="308" r="34" fill="#C49D47"/>
+    <circle cx="344" cy="308" r="34" fill="#C49D47"/>
+    <circle cx="178" cy="308" r="14" fill="#011F52"/>
+    <circle cx="344" cy="308" r="14" fill="#011F52"/>
+    <rect x="96" y="352" width="320" height="14" rx="7" fill="#C49D47"/>
+  </g>
+
+  <g font-family="Manrope, 'Segoe UI', system-ui, -apple-system, sans-serif">
+    <text x="102" y="56" font-size="40" font-weight="800" letter-spacing="0.5" fill="#011F52">BÌNH AN<tspan dx="12" fill="#C49D47">CAR</tspan></text>
+    <text x="104" y="80" font-size="12.5" font-weight="600" letter-spacing="3.6" fill="#011F52" opacity="0.62">CHO THUÊ XE TỰ LÁI</text>
+  </g>
+</svg>

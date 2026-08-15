@@ -1,0 +1,9 @@
+# robots.txt - Bình An Car (cho thuê xe tự lái)
+# Cho phép mọi công cụ tìm kiếm thu thập trang khách, CHẶN khu vực quản trị.
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+
+Sitemap: https://binhancar.vn/sitemap.xml

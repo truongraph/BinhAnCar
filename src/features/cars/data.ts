@@ -1,0 +1,119 @@
+// Adapter: chuyển dữ liệu Supabase (Car của backend) → shape web gốc (CarListItem/CarDetail),
+// kèm bộ lọc/sắp xếp phía client cho trang tìm xe.
+import type { Car } from '@/types'
+import { fetchCars } from '@/lib/backend'
+import { normalizeVN } from '@/lib/format'
+import type { CarListItem, CarDetail, CarPrice } from './types'
+
+export function mapListItem(c: Car): CarListItem {
+  return {
+    id: c.id,
+    licensePlate: c.license_plate ?? '',
+    brand: c.brand?.name ?? '',
+    model: c.model?.name ?? '',
+    version: c.name ?? '',
+    year: c.year,
+    seats: c.seats,
+    fuel: c.fuel,
+    transmission: c.transmission,
+    features: c.features ?? [],
+    coverImage: c.coverImage ?? null,
+    gallery: (c.images ?? []).map((i) => i.url).filter(Boolean),
+    dailyPrice: c.daily_price ?? null,
+    ratingAvg: Number(c.rating_avg) || 0,
+    ratingCount: Number(c.rating_count) || 0,
+    tripCount: 0,
+    location: null,
+    discount: c.discount ?? 0,
+    discountType: c.discount_type ?? null,
+    status: c.status,
+    vehicleType: c.vehicleType?.name ?? null,
+  }
+}
+
+export function mapDetail(c: Car): CarDetail {
+  const prices: CarPrice[] = []
+  if (c.daily_price != null) prices.push({ kind: 'DAILY', amount: c.daily_price })
+  if (c.weekend_price != null) prices.push({ kind: 'WEEKEND', amount: c.weekend_price })
+  if (c.monthly_price != null) prices.push({ kind: 'MONTHLY', amount: c.monthly_price })
+  return {
+    ...mapListItem(c),
+    brandId: c.brand_id,
+    modelId: c.model_id,
+    vehicleTypeId: c.vehicle_type_id ?? null,
+    color: c.color ?? '',
+    fuelConsumption: c.fuel_consumption ?? null,
+    description: c.description ?? null,
+    terms: null,
+    kmLimitEnabled: false,
+    kmPerDay: null,
+    kmOverageFee: null,
+    deliveryEnabled: false,
+    deliveryMaxKm: null,
+    deliveryFeePerKm: null,
+    deliveryFreeKm: null,
+    collateralType: 'NONE',
+    collateralAmount: null,
+    images: (c.images ?? []).map((i) => ({ url: i.url, isCover: i.is_cover })),
+    prices,
+  }
+}
+
+/* -------- cache tải toàn bộ xe (dùng chung nhiều hook, tránh gọi lại liên tục) -------- */
+let cache: { at: number; promise: Promise<Car[]> } | null = null
+const TTL = 20_000
+
+export function loadAllCars(force = false): Promise<Car[]> {
+  const now = Date.now()
+  if (!force && cache && now - cache.at < TTL) return cache.promise
+  const promise = fetchCars({ includeHidden: false, sort: 'newest' }).catch((e) => {
+    cache = null
+    throw e
+  })
+  cache = { at: now, promise }
+  return promise
+}
+
+/* -------- lọc & sắp xếp theo tham số URL của trang tìm xe -------- */
+export type SearchQuery = Record<string, string | undefined>
+
+export function filterCars(raw: Car[], q: SearchQuery): Car[] {
+  const csv = (v?: string) => (v ? v.split(',').filter(Boolean) : [])
+  const modelIds = csv(q.modelIds)
+  const features = csv(q.features)
+  const minPrice = Number(q.minPrice) || 0
+  const maxPrice = Number(q.maxPrice) || Infinity
+  const maxCons = Number(q.maxConsumption) || Infinity
+  const yearFrom = Number(q.yearFrom) || 0
+  const yearTo = Number(q.yearTo) || Infinity
+  // `seats` nhận cả nhiều giá trị: "4" hoặc "4,5" (gộp mấy dòng xe vào một khối).
+  const seatsList = csv(q.seats).map(Number).filter((n) => !Number.isNaN(n))
+  // Từ khoá: tìm theo HÃNG XE · DÒNG XE · TÊN XE. Không tìm biển số (thông tin nội bộ).
+  // Bỏ dấu hai phía nên gõ "camry" hay "cam ry" có dấu/không dấu đều ra.
+  const words = normalizeVN(q.q ?? '').split(/\s+/).filter(Boolean)
+
+  let list = raw.filter((c) => {
+    if (words.length) {
+      const hay = normalizeVN(`${c.brand?.name ?? ''} ${c.model?.name ?? ''} ${c.name ?? ''}`)
+      if (!words.every((w) => hay.includes(w))) return false
+    }
+    if (q.brandId && c.brand_id !== q.brandId) return false
+    if (modelIds.length && !modelIds.includes(c.model_id)) return false
+    if (q.vehicleTypeId && c.vehicle_type_id !== q.vehicleTypeId) return false
+    if (q.fuel && c.fuel !== q.fuel) return false
+    if (q.transmission && c.transmission !== q.transmission) return false
+    if (seatsList.length && !seatsList.includes(c.seats)) return false
+    if (features.length && !features.every((f) => (c.features ?? []).includes(f))) return false
+    const price = c.daily_price ?? 0
+    if (price < minPrice || price > maxPrice) return false
+    if (c.fuel_consumption != null && c.fuel_consumption > maxCons) return false
+    if (c.year < yearFrom || c.year > yearTo) return false
+    return true
+  })
+
+  const sort = q.sort || 'newest'
+  if (sort === 'price_asc') list = [...list].sort((a, b) => (a.daily_price ?? Infinity) - (b.daily_price ?? Infinity))
+  else if (sort === 'price_desc') list = [...list].sort((a, b) => (b.daily_price ?? -1) - (a.daily_price ?? -1))
+  // 'newest' / 'rating' giữ nguyên thứ tự backend (sort_order → created_at desc)
+  return list
+}

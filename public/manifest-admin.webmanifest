@@ -1,0 +1,17 @@
+{
+  "id": "/admin",
+  "name": "Quản trị - Bình An Car",
+  "short_name": "QT Thuê Xe",
+  "description": "Bảng quản trị: quản lý xe, lịch đặt, khách hàng và cấu hình website.",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#011F52",
+  "theme_color": "#011F52",
+  "lang": "vi",
+  "icons": [
+    { "src": "/favicon/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

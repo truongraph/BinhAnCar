@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Bình An Car - Cho thuê xe tự lái",
+  "short_name": "Bình An Car",
+  "description": "Cho thuê xe tự lái đa dạng dòng xe, thủ tục nhanh gọn, giao xe tận nơi.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#011F52",
+  "theme_color": "#011F52",
+  "lang": "vi",
+  "icons": [
+    { "src": "/favicon/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

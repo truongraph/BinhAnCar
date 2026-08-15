@@ -1,0 +1,459 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   BẢNG MÀU CHỐT BÌNH AN CAR (2 màu) - mọi nơi phải lấy qua token,
+   KHÔNG gõ hex trực tiếp:
+     • Navy đậm  #011F52  → --primary + --navy  (class: bg-primary / bg-navy / text-navy)
+                            đồng thời là màu chữ & tiêu đề (--foreground)
+     • Vàng đồng #C49D47  → --gold              (class: bg-gold / text-gold)
+   Quy ước dùng: navy cho nền lớn, nút hành động chính, chữ; vàng cho điểm nhấn
+   (chip, icon, giá, viền nổi, focus ring). Chữ trên nền vàng luôn là navy.
+   Ngoại lệ đã có từ trước: đỏ giảm giá/destructive, xanh–đỏ trong bảng ✓/✗ sự cố,
+   #1877F2 của Facebook.
+   ============================================================ */
+@layer base {
+  :root {
+    --background: 214 33% 98%;
+    /* Chữ & tiêu đề: navy #011F52 */
+    --foreground: 218 98% 16%;
+    --navy: 218 98% 16%;
+    --navy-foreground: 0 0% 100%;
+    --card: 0 0% 100%;
+    --card-foreground: 218 98% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 218 98% 16%;
+    /* Màu chính: navy #011F52 - hover sáng lên vì màu gốc đã rất tối */
+    --primary: 218 98% 16%;
+    --primary-hover: 218 90% 24%;
+    --primary-foreground: 0 0% 100%;
+    /* Màu nhấn: vàng đồng #C49D47 */
+    --gold: 41 51% 52%;
+    --gold-foreground: 218 98% 16%;
+    --secondary: 214 22% 95%;
+    --secondary-foreground: 218 60% 18%;
+    --muted: 214 22% 95%;
+    --muted-foreground: 218 16% 42%;
+    /* Nền nhấn nhạt pha vàng - dùng cho chip/hover, chữ trên nó là vàng đậm */
+    --accent: 41 45% 94%;
+    --accent-foreground: 41 60% 30%;
+    /* Token cũ `brand-green` giữ lại cho các file chưa đổi - trỏ về navy chính */
+    --brand-green: 218 98% 16%;
+    --brand-green-foreground: 0 0% 100%;
+    --destructive: 350 72% 47%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 22% 89%;
+    --input: 214 22% 89%;
+    /* Focus ring dùng vàng để nổi trên nền navy lẫn nền trắng */
+    --ring: 41 51% 52%;
+    /* Bo góc lấy theo quanlysanbong (0.625rem) - form/nút gọn hơn 0.75rem cũ */
+    --radius: 0.625rem;
+  }
+
+  .dark {
+    --background: 218 60% 7%;
+    --foreground: 214 30% 94%;
+    --navy: 218 98% 16%;
+    --navy-foreground: 0 0% 100%;
+    --card: 218 55% 10%;
+    --card-foreground: 214 30% 94%;
+    --popover: 218 55% 10%;
+    --popover-foreground: 214 30% 94%;
+    /* Nền tối: navy đậm chìm vào nền → dùng vàng đồng làm màu hành động chính */
+    --primary: 41 51% 56%;
+    --primary-hover: 41 55% 64%;
+    --primary-foreground: 218 98% 12%;
+    --gold: 41 55% 60%;
+    --gold-foreground: 218 98% 12%;
+    --secondary: 218 40% 16%;
+    --secondary-foreground: 214 20% 88%;
+    --muted: 218 40% 16%;
+    --muted-foreground: 214 18% 68%;
+    --accent: 218 42% 18%;
+    --accent-foreground: 41 55% 62%;
+    --brand-green: 41 51% 56%;
+    --brand-green-foreground: 218 98% 12%;
+    --destructive: 350 65% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 218 35% 20%;
+    --input: 218 35% 20%;
+    --ring: 41 51% 56%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    font-size: 17px; /* phóng đều toàn UI cho dễ đọc hơn */
+    scroll-behavior: smooth; /* cuộn mượt cho neo/nút "lên đầu trang" */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    /* Cảm giác như app: không kéo-làm-mới bật nảy, không nháy xanh khi chạm */
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Điện thoại: nâng cỡ chữ nền để dễ đọc hơn.
+     Mọi cỡ chữ tính theo rem (text-xs, text-sm, text-base…) tự lớn theo. */
+  @media (max-width: 639px) {
+    html { font-size: 18px; }
+  }
+
+  /* Tôn trọng người dùng tắt hiệu ứng chuyển động */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
+
+  /* Lenis smooth scroll - vùng có [data-lenis-prevent] (popup, sheet, dropdown, chatbot) cuộn native */
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+  .lenis.lenis-stopped {
+    overflow: hidden;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  /* Dual range slider - chỉ cho thumb bắt sự kiện để 2 input chồng nhau vẫn kéo được */
+  .range-thumb {
+    pointer-events: none;
+    height: 20px;
+  }
+  .range-thumb::-webkit-slider-runnable-track {
+    background: transparent;
+  }
+  .range-thumb::-webkit-slider-thumb {
+    pointer-events: auto;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 18px;
+    width: 18px;
+    border-radius: 9999px;
+    background: hsl(var(--primary));
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+    cursor: pointer;
+  }
+  .range-thumb::-moz-range-track {
+    background: transparent;
+  }
+  .range-thumb::-moz-range-thumb {
+    pointer-events: auto;
+    height: 18px;
+    width: 18px;
+    border-radius: 9999px;
+    background: hsl(var(--primary));
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+    cursor: pointer;
+  }
+}
+
+/* ============================================================
+   Lớp dùng chung cho form/modal - lấy theo hệ thiết kế quanlysanbong,
+   đổi màu sang 2 tông thương hiệu Bình An Car.
+   ============================================================ */
+@layer components {
+  /* Nút nhấn chính dạng chuyển sắc navy (tương ứng variant "brand"). */
+  .bg-brand-gradient {
+    background-image: linear-gradient(135deg, #0a3a82 0%, #011f52 100%);
+  }
+  .text-brand-gradient {
+    background-image: linear-gradient(135deg, #0a3a82 0%, #011f52 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Rung modal khi bấm ra nền lúc form chưa cho phép đóng. */
+@keyframes modal-shake {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  20% { transform: translate(calc(-50% - 8px), -50%) scale(1.008); }
+  40% { transform: translate(calc(-50% + 8px), -50%) scale(1.008); }
+  60% { transform: translate(calc(-50% - 5px), -50%) scale(1.003); }
+  80% { transform: translate(calc(-50% + 5px), -50%) scale(1.003); }
+}
+
+.animate-modal-shake {
+  animation: modal-shake 0.35s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* ============================================================
+   Kiểu chữ cho THÂN BÀI VIẾT - dùng chung cho trình soạn thảo
+   (.prose-editor) và trang hiển thị ngoài website (.prose-bac).
+   ============================================================ */
+.prose-editor,
+.prose-bac {
+  color: hsl(var(--foreground));
+  line-height: 1.75;
+}
+.prose-editor > * + *,
+.prose-bac > * + * {
+  margin-top: 1rem;
+}
+.prose-editor h2,
+.prose-bac h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.3;
+  margin-top: 2rem;
+}
+.prose-editor h3,
+.prose-bac h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.35;
+  margin-top: 1.5rem;
+}
+.prose-editor ul,
+.prose-bac ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+.prose-editor ol,
+.prose-bac ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+.prose-editor li + li,
+.prose-bac li + li {
+  margin-top: 0.35rem;
+}
+.prose-editor blockquote,
+.prose-bac blockquote {
+  border-left: 3px solid hsl(var(--gold));
+  padding: 0.25rem 0 0.25rem 1rem;
+  color: hsl(var(--muted-foreground));
+  font-style: italic;
+}
+.prose-editor a,
+.prose-bac a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose-editor img,
+.prose-bac img {
+  border-radius: 0.75rem;
+  max-width: 100%;
+  height: auto;
+  /* Ảnh chèn giữa bài: cao tối đa ~26rem để một tấm ảnh ngang không chiếm hết
+     màn hình, và luôn nằm giữa cột chữ. */
+  max-height: 26rem;
+  width: auto;
+  display: block;
+}
+.prose-editor h1,
+.prose-bac h1 {
+  font-size: 1.875rem;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-top: 2.25rem;
+}
+.prose-editor h4,
+.prose-bac h4 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+  margin-top: 1.25rem;
+}
+.prose-editor mark,
+.prose-bac mark {
+  background: hsl(var(--gold) / 0.35);
+  border-radius: 0.25rem;
+  padding: 0 0.15em;
+  color: inherit;
+}
+.prose-editor pre,
+.prose-bac pre {
+  background: hsl(var(--secondary));
+  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+}
+.prose-editor hr,
+.prose-bac hr {
+  border-color: hsl(var(--border));
+  margin: 2rem 0;
+}
+.prose-editor strong,
+.prose-bac strong {
+  font-weight: 700;
+}
+
+/* Ảnh đang chọn trong trình soạn: viền xanh rõ ràng như WordPress */
+.prose-editor img {
+  cursor: pointer;
+}
+.prose-editor img.ProseMirror-selectednode {
+  outline: 3px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+
+/* Bảng trong trình soạn thảo */
+.prose-editor table,
+.prose-bac table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.prose-editor th,
+.prose-editor td,
+.prose-bac th,
+.prose-bac td {
+  border: 1px solid hsl(var(--border));
+  padding: 0.5rem 0.75rem;
+}
+.prose-editor th,
+.prose-bac th {
+  background: hsl(var(--secondary));
+  font-weight: 700;
+  text-align: left;
+}
+.prose-editor .selectedCell {
+  background: hsl(var(--primary) / 0.08);
+}
+
+/* Chữ mờ gợi ý khi vùng soạn thảo còn trống */
+.prose-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: hsl(var(--muted-foreground));
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Thanh cuộn MẢNH cho menu quản trị - mặc định 8px quá dày trên nền navy tối. */
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
+}
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.3);
+}
+
+/* ------------------------------------------------------------------
+   Thanh cuộn khu quản trị - mảnh, mờ, chỉ đậm lên khi rê chuột.
+   Áp cho cả phần tử mang class lẫn mọi vùng cuộn bên trong nó.
+   ------------------------------------------------------------------ */
+.admin-scroll::-webkit-scrollbar,
+.admin-scroll *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.admin-scroll::-webkit-scrollbar-track,
+.admin-scroll *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-scroll::-webkit-scrollbar-thumb,
+.admin-scroll *::-webkit-scrollbar-thumb {
+  background-color: rgb(1 31 82 / 0.18);
+  border-radius: 9999px;
+}
+.admin-scroll::-webkit-scrollbar-thumb:hover,
+.admin-scroll *::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(1 31 82 / 0.4);
+}
+
+/* Vùng cuộn ngang không cần thanh cuộn (dải tab, dải ảnh nhỏ). */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* ------------------------------------------------------------------
+   Thanh cuộn của trang web - mảnh và mờ, cùng tông với khu quản trị.
+   ------------------------------------------------------------------ */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track {
+  background: transparent;
+}
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
+  background-color: rgb(1 31 82 / 0.22);
+  border-radius: 9999px;
+}
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(1 31 82 / 0.4);
+}
+
+/* ------------------------------------------------------------------
+   Chốt hạ: MỌI vùng cuộn trong web lẫn khu quản trị đều dùng thanh
+   mảnh 6px, mờ, không nền rãnh. Các lớp riêng (.sidebar-scroll nền
+   tối, .no-scrollbar ẩn hẳn) có độ ưu tiên cao hơn nên vẫn giữ nguyên.
+   ------------------------------------------------------------------ */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: rgb(1 31 82 / 0.18);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(1 31 82 / 0.4);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox: không tạo kiểu được bằng ::-webkit-scrollbar nên dùng thuộc tính chuẩn.
+   Chrome/Edge phải tránh hai thuộc tính này, nếu không thanh sẽ kẹt ở ~10px. */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(1 31 82 / 0.22) transparent;
+  }
+  .sidebar-scroll {
+    scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
