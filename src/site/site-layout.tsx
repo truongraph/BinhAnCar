@@ -1,6 +1,7 @@
 import { ArrowUp, Clock, Facebook, Mail, MapPin, Phone, Share2, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useIsMobile } from '@/hooks/use-is-mobile'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { SiteHeader } from './site-header'
 import { MobileBottomNav } from './mobile-nav'
@@ -16,14 +17,18 @@ import { ZaloLogo } from '@/site/zalo-icon'
 import { cn } from '@/lib/utils'
 
 /**
- * Chiều cao chỗ đứng của các nút nổi trên ĐIỆN THOẠI.
- * Trang chi tiết xe có thêm thanh giá dính đáy nên nút phải nhích cao lên,
- * các trang khác chỉ cần tránh thanh menu dưới là đủ.
+ * Chỗ đứng của các nút nổi trên ĐIỆN THOẠI.
+ * Đo theo chiều cao THẬT của thanh menu đáy (biến --mnav do chính thanh đó ghi
+ * ra), thay vì một con số cứng: trình duyệt di động lúc ẩn lúc hiện thanh địa
+ * chỉ, cộng thêm vùng an toàn của máy, nên số cứng sẽ khi hụt khi thừa - nút bị
+ * thanh menu che mất hoặc lửng lơ giữa màn hình.
+ * Trang chi tiết xe có thêm thanh giá dính đáy nên nút phải nhích cao hơn nữa.
  */
-function useFloatBottom() {
+function useFloatBottom(): CSSProperties {
   const { pathname } = useLocation()
   const onCarDetail = /^\/cars\//.test(pathname)
-  return onCarDetail ? 'bottom-[9.5rem]' : 'bottom-[5.5rem]'
+  const gap = onCarDetail ? '4.75rem' : '0.75rem'
+  return { '--fb': `calc(var(--mnav, 4.25rem) + ${gap})` } as CSSProperties
 }
 
 /** Nút cuộn lên đầu trang - hiện khi cuộn xuống, nằm góc phải. */
@@ -41,9 +46,9 @@ function BackToTop() {
       type="button"
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       aria-label="Lên đầu trang"
+      style={bottom}
       className={cn(
-        bottom,
-        'fixed right-4 z-40 grid size-12 place-items-center rounded-full border border-border bg-white text-primary shadow-lg transition-all duration-300 hover:bg-primary hover:text-white md:bottom-[5.75rem] md:right-5',
+        'fixed bottom-[var(--fb)] right-4 z-40 grid size-12 place-items-center rounded-full border border-border bg-white text-primary shadow-lg transition-all duration-300 hover:bg-primary hover:text-white md:bottom-[5.75rem] md:right-5',
         show ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0',
       )}
     >
@@ -114,7 +119,8 @@ function MobileCallButton() {
     <a
       href={`tel:${s.hotline.replace(/\s/g, '')}`}
       aria-label="Gọi hotline"
-      className={cn(bottom, 'bg-primary fixed left-4 z-40 grid size-12 place-items-center rounded-full text-white shadow-[0_10px_26px_-10px_rgba(2,17,50,0.7)] md:hidden')}
+      style={bottom}
+      className="bg-primary fixed bottom-[var(--fb)] left-4 z-40 grid size-12 place-items-center rounded-full text-white shadow-[0_10px_26px_-10px_rgba(2,17,50,0.7)] md:hidden"
     >
       <Phone className="size-5" />
     </a>
@@ -314,10 +320,86 @@ function MobileTopBar() {
   )
 }
 
+/* Thứ tự các mục ở thanh menu đáy - dùng để biết trang mới nằm bên trái hay
+   bên phải trang cũ, từ đó cho trượt vào đúng chiều như app di động. */
+const TAB_ORDER = ['/', '/gioi-thieu', '/search', '/dich-vu', '/tin-tuc']
+const tabIndex = (p: string) => TAB_ORDER.findIndex((t) => (t === '/' ? p === '/' : p.startsWith(t)))
+
+/**
+ * Tải trước mã của các trang hay bấm sang nhất, vào lúc trình duyệt rảnh.
+ * Mỗi trang là một gói mã tải riêng; chưa có sẵn thì lúc bấm phải chờ tải, màn
+ * hình chớp qua khung chờ (logo) - trông y như trang bị nạp lại và hiệu ứng
+ * trượt coi như mất. Tải sẵn thì chuyển trang là chạy hoạt ảnh ngay.
+ */
+function usePrefetchRoutes() {
+  useEffect(() => {
+    const idle: (cb: () => void) => number =
+      (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback
+      ?? ((cb) => window.setTimeout(cb, 1200))
+    idle(() => {
+      void import('@/site/car-detail-page')
+      void import('@/site/search-page')
+      void import('@/site/posts-page')
+      void import('@/site/about-page')
+    })
+  }, [])
+}
+
+/**
+ * Chuyển trang kiểu app trên ĐIỆN THOẠI: trang mới trượt vào từ phải (khi bấm
+ * sang mục bên phải) hoặc từ trái, kèm mờ dần.
+ * Hết hoạt ảnh là gỡ sạch transform - vì phần tử cha có transform sẽ làm hỏng
+ * `position: fixed/sticky` của các thanh dính bên trong trang.
+ */
+function MobilePageTransition({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const isMobile = useIsMobile(767)
+  const prev = useRef(pathname)
+  const [phase, setPhase] = useState<'start' | 'in' | 'done'>('done')
+  const [dir, setDir] = useState(1)
+
+  useEffect(() => {
+    const from = prev.current
+    prev.current = pathname
+    // Trang chi tiết xe đã tự có hiệu ứng mở/đóng riêng → không chồng thêm.
+    if (!isMobile || pathname === from || /^\/cars\//.test(pathname)) return
+    const a = tabIndex(from)
+    const b = tabIndex(pathname)
+    setDir(a >= 0 && b >= 0 && b < a ? -1 : 1)
+    setPhase('start')
+    /* Phải đợi HAI khung hình: một khung để trình duyệt vẽ trạng thái ban đầu
+       (lệch sang một bên, mờ), khung sau mới đổi về giữa thì mới có gì để
+       chuyển động. Chỉ đợi một khung thì có lúc cả hai trạng thái rơi vào cùng
+       một lượt vẽ, hoạt ảnh mất tiêu. */
+    let r2 = 0
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setPhase('in')) })
+    const t = window.setTimeout(() => setPhase('done'), 380)
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(t) }
+  }, [pathname, isMobile])
+
+  /* LUÔN giữ nguyên một thẻ bọc (kể cả lúc không chạy hoạt ảnh): đổi qua lại
+     giữa fragment và thẻ div sẽ khiến React dựng lại toàn bộ cây con, trang bị
+     nạp lại và lần chuyển sau không chạy hoạt ảnh nữa.
+     Lúc rảnh thì thẻ này KHÔNG có transform/will-change - hai thứ đó tạo khung
+     quy chiếu mới, làm hỏng các thanh dính (fixed/sticky) bên trong trang. */
+  return (
+    <div
+      className={cn(
+        phase !== 'done' && 'overflow-x-clip will-change-transform',
+        phase === 'in' && 'translate-x-0 opacity-100 transition-[transform,opacity] duration-300 ease-out',
+        phase === 'start' && cn('opacity-0', dir > 0 ? 'translate-x-8' : '-translate-x-8'),
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
 export function SiteLayout() {
   const s = useSettings((x) => x.settings)
   const { pathname } = useLocation()
   useEffect(() => { scrollTopInstant() }, [pathname])
+  usePrefetchRoutes()
 
   // Mỗi thứ một dòng riêng: số điện thoại, giờ làm việc, email, địa chỉ.
   const CONTACT = [
@@ -332,7 +414,10 @@ export function SiteLayout() {
     || (s.address ? `https://www.google.com/maps?q=${encodeURIComponent(s.address)}&output=embed` : '')
 
   return (
-    <div className="flex min-h-screen flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+    /* Chừa đúng chiều cao THẬT của thanh menu đáy (đã gồm vùng an toàn của máy)
+       chứ không đoán bằng số cứng - nếu không, nội dung cuối trang khi thì bị
+       thanh menu che, khi thì thừa ra một khoảng trống. */
+    <div className="flex min-h-screen flex-col pb-[var(--mnav,4.25rem)] md:pb-0">
       <SiteHeader />
       {/* Điện thoại dùng thanh riêng gọn hơn; menu chung chỉ còn ở máy tính. */}
       <MobileTopBar />
@@ -340,7 +425,9 @@ export function SiteLayout() {
         <ErrorBoundary>
           {/* Lần đầu vào một trang phải tải mã trang đó → hiện logo thay vòng xoay */}
           <Suspense fallback={<LogoLoader />}>
-            <Outlet />
+            <MobilePageTransition>
+              <Outlet />
+            </MobilePageTransition>
           </Suspense>
         </ErrorBoundary>
       </main>
@@ -354,7 +441,7 @@ export function SiteLayout() {
             <Link to="/" className="inline-flex items-center">
               <img src={s.logo || '/logongang.png'} alt={s.companyName} className="h-14 w-auto max-w-[19rem] object-contain" />
             </Link>
-            <p className="text-muted-foreground mt-2.5 max-w-xs text-[13px] leading-relaxed">
+            <p className="text-muted-foreground mt-2.5 max-w-full text-[15px] leading-relaxed">
               {s.footerNote}
             </p>
             <PwaInstallButton className="mt-3.5" />
@@ -368,7 +455,7 @@ export function SiteLayout() {
                   <>
                     <c.icon className="text-muted-foreground size-3.5 shrink-0" />
                     <span className="min-w-0">
-                      <span className="text-muted-foreground block text-[10px] font-bold uppercase leading-none tracking-wide">{c.label}</span>
+                      <span className="text-muted-foreground block text-[13px] font-bold uppercase leading-none ">{c.label}</span>
                       <span className="text-foreground mt-1 block text-[13px] font-semibold leading-none">{c.text}</span>
                     </span>
                   </>

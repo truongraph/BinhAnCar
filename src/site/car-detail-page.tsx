@@ -57,33 +57,41 @@ export function CarDetailPage() {
   const navigate = useNavigate()
   const isMobile = useIsMobile(1023)
 
-  /* ĐIỆN THOẠI: trang xe hiện lên bằng cách MỜ DẦN + nhích lên một đoạn ngắn,
-     bấm X thì làm ngược lại rồi mới rời trang.
-     Cố tình KHÔNG trượt cả màn hình từ dưới lên: trang trước đã bị gỡ khỏi cây
-     giao diện nên phía sau chỉ còn khoảng trắng, trượt nguyên trang trông rất
-     kỳ. Mờ dần thì mượt và không lộ khoảng trắng nào. */
-  const [closing, setClosing] = useState(false)
-  const [entered, setEntered] = useState(false)
+  /* ĐIỆN THOẠI: trang xe TRƯỢT TỪ DƯỚI LÊN như một tấm thẻ, bấm X thì trượt
+     xuống rồi mới rời trang. Máy tính giữ nguyên, không hoạt ảnh.
+     'open' = đang chạy hoạt ảnh mở, 'idle' = đã yên vị (lúc này phải GỠ HẲN
+     transform, vì phần tử cha có transform sẽ làm hỏng các thanh dính
+     fixed/sticky bên trong - thanh giá, thanh tiêu đề đè trên ảnh…). */
+  const [phase, setPhase] = useState<'below' | 'open' | 'idle' | 'closing'>(isMobile ? 'below' : 'idle')
   useEffect(() => {
-    // Chờ một khung hình rồi mới bỏ trạng thái ban đầu để có hoạt ảnh.
-    const t = requestAnimationFrame(() => setEntered(true))
-    return () => cancelAnimationFrame(t)
-  }, [])
+    if (!isMobile) return
+    /* Đợi hai khung hình: một khung để vẽ trạng thái "còn nằm dưới", khung sau
+       mới kéo lên - chỉ đợi một khung thì hai trạng thái dễ rơi vào cùng lượt
+       vẽ và mất hoạt ảnh. */
+    let r2 = 0
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setPhase('open')) })
+    const t = window.setTimeout(() => setPhase('idle'), 420)
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(t) }
+  }, [isMobile])
 
   const close = () => {
     if (!isMobile) { navigate(-1); return }
-    setClosing(true)
-    // Mờ đi xong mới rời trang (khớp với duration bên dưới).
-    window.setTimeout(() => navigate(-1), 200)
+    setPhase('closing')
+    // Trượt xuống hết rồi mới rời trang (khớp với duration bên dưới).
+    window.setTimeout(() => navigate(-1), 300)
   }
 
+  const animating = phase !== 'idle'
   return (
     // Điện thoại: nền trắng, nội dung tràn sát mép. Máy tính giữ nền xám + thẻ.
     <div
       className={cn(
         'min-h-screen bg-white lg:bg-[#F8FAFC]',
-        isMobile && 'transition-[opacity,transform] duration-200 ease-out will-change-[opacity,transform]',
-        isMobile && (closing || !entered ? 'translate-y-3 opacity-0' : 'translate-y-0 opacity-100'),
+        animating && 'will-change-transform',
+        (phase === 'open' || phase === 'closing') &&
+          'transition-transform duration-300 ease-out',
+        (phase === 'below' || phase === 'closing') && 'translate-y-full',
+        phase === 'open' && 'translate-y-0',
       )}
     >
       {/* pb lớn trên điện thoại: chừa chỗ cho thanh giá + thanh menu cố định ở đáy */}
