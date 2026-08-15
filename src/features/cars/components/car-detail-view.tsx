@@ -10,11 +10,11 @@ import { useToast } from '@/components/ui/toast'
 import { CarCard } from '@/features/cars/components/car-card'
 import { FavoriteButton } from '@/features/favorites/favorite-button'
 import { useCar, useSearchCars } from '@/features/cars/hooks/use-cars'
+import type { CarDetail, CarListItem } from '@/features/cars/types'
 import { CAR_FEATURES_WITH_ICONS, FUEL_LABELS, TRANSMISSION_LABELS } from '@/features/cars/constants'
 import { formatMoney, discountedPrice } from '@/lib/format'
 import { DETAIL_TABS, scrollToDetailSection } from './detail-tabs'
 import { useIsMobile } from '@/hooks/use-is-mobile'
-import { useHideOnScroll } from '@/hooks/use-hide-on-scroll'
 import { ZaloLogo } from '@/site/zalo-icon'
 import { zaloLink } from '@/site/zalo'
 import { carShareUrl, facebookShareUrl, zaloShareUrl } from '@/site/share'
@@ -85,16 +85,50 @@ const PRICE_INCLUDES = [
 ]
 
 /**
+ * Chọn xe gợi ý CÙNG PHÂN KHÚC với xe đang xem.
+ *
+ * Cách làm: lọc cứng theo khoảng giá trước (khách xem xe 800k thì không nên
+ * thấy xe 12 triệu), rồi mới chấm điểm độ giống: cùng loại xe > cùng số chỗ >
+ * cùng hãng > giá gần nhau. Nếu khoảng giá hẹp quá ít xe thì nới dần ra, cuối
+ * cùng mới lấy đại - luôn có xe để gợi ý nhưng ưu tiên đúng tầm tiền.
+ */
+function pickSimilarCars(all: CarListItem[], car: CarDetail, want = 8): CarListItem[] {
+  const price = car.dailyPrice ?? 0
+  const pool = all.filter((c) => c.id !== car.id)
+
+  const inBand = (c: CarListItem, ratio: number) => {
+    if (!price) return true
+    const p = c.dailyPrice ?? 0
+    // Nới thêm 300k cho xe giá thấp, nếu không dải ±% sẽ quá chật.
+    const gap = Math.max(price * ratio, 300_000)
+    return Math.abs(p - price) <= gap
+  }
+
+  const score = (c: CarListItem) =>
+    (c.vehicleType && c.vehicleType === car.vehicleType ? 0 : 3)
+    + (c.seats === car.seats ? 0 : 2)
+    + (c.brand === car.brand ? -0.5 : 0)
+    + (price ? Math.abs((c.dailyPrice ?? 0) - price) / Math.max(price, 1) : 0)
+
+  // Thử lần lượt các mức nới rộng khoảng giá: ±35% → ±60% → ±100% → không giới hạn.
+  for (const ratio of [0.35, 0.6, 1, Infinity]) {
+    const list = pool.filter((c) => inBand(c, ratio))
+    if (list.length >= want || ratio === Infinity) {
+      return list.sort((a, b) => score(a) - score(b)).slice(0, want)
+    }
+  }
+  return []
+}
+
+/**
  * Thanh tab điều hướng trong trang chi tiết xe (chỉ desktop).
  *
- * Hai điểm khiến bản trước "nhìn kì" khi cuộn, đã xử lý:
- *  1. Header tự ẩn khi cuộn xuống (useHideOnScroll) nhưng thanh tab vẫn ghim ở 4.25rem
- *     → chừa một khoảng trống lơ lửng. Nay thanh tab bám `top-0` khi header ẩn.
- *  2. Thanh trước là một thẻ bo góc trôi nổi đè lên nội dung. Nay là dải liền mạch,
- *     nền trắng đục + đường kẻ dưới, và mục đang xem được gạch chân theo vùng cuộn.
+ * Thanh menu trên cùng nay LUÔN hiện khi cuộn, nên thanh tab này ghim cố định
+ * ngay dưới nó. Bản trước còn dò "menu đang ẩn hay hiện" để đổi vị trí - menu
+ * không ẩn nữa nhưng phép dò vẫn báo ẩn khi cuộn xuống, khiến thanh tab trượt
+ * lên chui vào sau menu (nhìn như bị mất), cuộn lên mới thấy lại.
  */
 function DetailTabs() {
-  const headerHidden = useHideOnScroll()
   const [active, setActive] = useState<string>(DETAIL_TABS[0].id)
   const navRef = useRef<HTMLDivElement>(null)
 
@@ -116,12 +150,7 @@ function DetailTabs() {
   }, [])
 
   return (
-    <div
-      className={cn(
-        'sticky z-20 mt-8 hidden transition-[top] duration-300 lg:block',
-        headerHidden ? 'top-2' : 'top-[4.75rem]',
-      )}
-    >
+    <div className="sticky top-[4.75rem] z-20 mt-8 hidden lg:block">
       {/* Thẻ trắng đồng bộ với các mục bên dưới - mục đang xem là viên thuốc nền nhạt. */}
       <div className="border-border/70 bg-card shadow-card rounded-2xl border px-2.5 py-2">
         <div ref={navRef} className="no-scrollbar flex gap-1 overflow-x-auto">
@@ -294,7 +323,9 @@ export function CarDetailView({
   const { toast } = useToast()
   const s = useSettings((x) => x.settings)
   const { data: car, isLoading, isError } = useCar(carId)
-  const { data: similar } = useSearchCars({ limit: 20, sort: 'rating' })
+  // Lấy rộng cả kho rồi tự chấm điểm - lấy sẵn 20 xe theo điểm sao thì tập
+  // ứng viên quá hẹp, dễ gợi ý lệch hẳn phân khúc.
+  const { data: similar } = useSearchCars({ limit: 300, sort: 'newest' })
   const [lightbox, setLightbox] = useState<number | null>(null)
   const [zoom, setZoom] = useState(1)
 
@@ -482,18 +513,7 @@ export function CarDetailView({
     ...(car.color ? [{ icon: Tag, label: 'Màu xe', value: car.color }] : []),
   ]
 
-  const similarCars = (similar?.data ?? [])
-    .filter((c) => c.id !== car.id)
-    .map((c) => ({
-      c,
-      score:
-        (c.vehicleType && c.vehicleType === car.vehicleType ? 0 : 2) +
-        (c.seats === car.seats ? 0 : 1) +
-        Math.abs((c.dailyPrice ?? 0) - (car.dailyPrice ?? 0)) / 1_000_000,
-    }))
-    .sort((a, b) => a.score - b.score)
-    .slice(0, 8)
-    .map((x) => x.c)
+  const similarCars = pickSimilarCars(similar?.data ?? [], car)
 
   const origDaily = car.dailyPrice ?? 0
   // Giá/ngày sau khi áp giảm giá - dùng cho toàn bộ tính toán & hiển thị.

@@ -11,6 +11,7 @@ import { useAuth } from '@/store/auth'
 import { useCustomer } from '@/store/customer'
 import { useFavorites } from '@/store/favorites'
 import { initSmoothScroll, destroySmoothScroll } from '@/lib/smooth-scroll'
+import { initDragScroll } from '@/lib/drag-scroll'
 
 import { ErrorBoundary } from '@/components/error-boundary'
 
@@ -103,6 +104,9 @@ export default function App() {
     initSmoothScroll()
     return () => destroySmoothScroll()
   }, [])
+
+  // Cho phép KÉO CHUỘT để trượt các dải ngang khi xem trên máy tính.
+  useEffect(() => initDragScroll(), [])
 
   /* Gỡ màn hình chờ (logo giữa nền trắng, khai báo sẵn trong index.html) khi
      cấu hình website đã nạp xong. Có chốt an toàn 4 giây: mạng lỗi cũng không

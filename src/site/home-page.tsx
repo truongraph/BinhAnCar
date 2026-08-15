@@ -46,39 +46,33 @@ export function HomePage() {
       <ValueSection />
       <ServiceStrip />
     
-      {/* Gộp xe 4 và 5 chỗ; bốc ngẫu nhiên, xe đắt tiền hiếm khi xuất hiện */}
+      {/* Gộp xe 4 và 5 chỗ; bốc ngẫu nhiên, xe đắt tiền hiếm khi xuất hiện.
+          Chặn trần dưới mốc xe sang (1.700.000) để không lấn sang khối "Dòng xe sang". */}
       <CarBlock
         eyebrow="Xe cá nhân"
         title="Dòng xe 4-5 chỗ"
-        to="/search?seats=4,5"
+        to="/search?seats=4,5&maxPrice=1699999"
         linkText="Xem tất cả"
-        query={{ seats: '4,5' }}
+        query={{ seats: '4,5', maxPrice: '1699999' }}
         pick="cheapFirst"
         tone="muted"
         limit={8}
       />
         <AboutSection />
-      <CarBlock
-        eyebrow="Xe gia đình"
-        title="Dòng xe 7 chỗ"
-        to="/search?seats=7"
-        tone="muted"
-        linkText="Xem tất cả"
-        query={{ seats: '7' }}
-        pick="random"
-        limit={8}
-      />
+      <SevenSeatBlock />
       
       <Brands />
       <MpvSlidingDoor />
-      {/* Xe sang = giá thuê từ 1.800.000đ/ngày trở lên, đắt nhất lên đầu */}
+      {/* Xe sang = giá thuê từ 1.700.000đ/ngày trở lên; xe 4 chỗ lên trước,
+          trong mỗi nhóm thì xe đắt nhất đứng đầu. */}
       <CarBlock
         eyebrow="Hạng sang"
         title="Dòng xe sang"
-        to="/search?minPrice=1800000"
+        to="/search?minPrice=1700000"
         linkText="Xem tất cả"
-        query={{ minPrice: '1800000' }}
+        query={{ minPrice: '1700000' }}
         pick="expensive"
+        preferSeats={4}
       />
       <NewsSection />
     </div>
@@ -170,7 +164,9 @@ function Hero() {
               type="button"
               onClick={() => go(i - 1)}
               aria-label="Banner trước"
-              className="absolute left-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-black/55 md:opacity-0 md:group-hover:opacity-100"
+              // Điện thoại: ẩn hẳn hai nút này - vuốt là chuyển được rồi, để nút
+              // thì che mất ảnh.
+              className="absolute left-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-black/55 sm:grid md:opacity-0 md:group-hover:opacity-100"
             >
               <ChevronLeft className="size-5" />
             </button>
@@ -178,7 +174,7 @@ function Hero() {
               type="button"
               onClick={() => go(i + 1)}
               aria-label="Banner sau"
-              className="absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-black/55 md:opacity-0 md:group-hover:opacity-100"
+              className="absolute right-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-black/55 sm:grid md:opacity-0 md:group-hover:opacity-100"
             >
               <ChevronRight className="size-5" />
             </button>
@@ -425,16 +421,27 @@ function weightedShuffle<T>(items: T[], weight: (x: T) => number): T[] {
     .map((e) => e.x)
 }
 
-/** Xe thật khớp một bộ lọc bất kỳ (số chỗ, loại xe, khoảng giá…). */
-function useCategoryCars(query: SearchQuery, limit = 4, pick: Pick = 'newest'): CarListItem[] {
+/**
+ * Xe thật khớp một bộ lọc bất kỳ (số chỗ, loại xe, khoảng giá…).
+ * `preferSeats`: đẩy xe đúng số chỗ đó lên trước, phần còn lại giữ nguyên thứ tự.
+ */
+function useCategoryCars(
+  query: SearchQuery,
+  limit = 4,
+  pick: Pick = 'newest',
+  preferSeats?: number,
+  excludeTypeId?: string,
+): CarListItem[] {
   const [cars, setCars] = useState<CarListItem[]>([])
   // Khoá theo nội dung bộ lọc để không nạp lại mỗi lần render.
   const key = JSON.stringify(query)
   useEffect(() => {
     let alive = true
     loadAllCars()
-      .then((raw) => {
+      .then((all) => {
         if (!alive) return
+        // Bỏ hẳn một loại xe (dùng cho khối 7 chỗ: không lấy MPV gầm thấp).
+        const raw = excludeTypeId ? all.filter((c) => c.vehicle_type_id !== excludeTypeId) : all
         let list = filterCars(raw, {
           ...(JSON.parse(key) as SearchQuery),
           sort: pick === 'expensive' ? 'price_desc' : 'newest',
@@ -444,11 +451,16 @@ function useCategoryCars(query: SearchQuery, limit = 4, pick: Pick = 'newest'): 
         // Giá càng cao trọng số càng nhỏ → xe đắt hiếm khi lọt vào khối.
         else if (pick === 'cheapFirst') list = weightedShuffle(list, (c) => 1 / Math.max(c.dailyPrice ?? 1, 1))
 
+        // Ưu tiên số chỗ: tách hai nhóm rồi nối lại, thứ tự trong nhóm không đổi.
+        if (preferSeats != null) {
+          list = [...list.filter((c) => c.seats === preferSeats), ...list.filter((c) => c.seats !== preferSeats)]
+        }
+
         setCars(list.slice(0, limit))
       })
       .catch(() => alive && setCars([]))
     return () => { alive = false }
-  }, [key, limit, pick])
+  }, [key, limit, pick, preferSeats, excludeTypeId])
   return cars
 }
 
@@ -489,7 +501,7 @@ function BlockHead({
 /* ------------------------- CÁC DÒNG XE ------------------------- */
 /** Một khối xe: đầu khối + 4 xe (một hàng ở máy tính). */
 function CarBlock({
-  eyebrow, title, to, linkText, query, tone = 'white', pick = 'newest', limit = 4,
+  eyebrow, title, to, linkText, query, tone = 'white', pick = 'newest', limit = 4, preferSeats, excludeTypeId,
 }: {
   eyebrow: string
   title: string
@@ -500,8 +512,12 @@ function CarBlock({
   pick?: Pick
   /** Số xe hiển thị - 4 là một hàng, 8 là hai hàng ở máy tính. */
   limit?: number
+  /** Đẩy xe có đúng số chỗ này lên trước. */
+  preferSeats?: number
+  /** Bỏ hẳn một loại xe khỏi khối (tránh trùng với khối khác). */
+  excludeTypeId?: string
 }) {
-  const cars = useCategoryCars(query, limit, pick)
+  const cars = useCategoryCars(query, limit, pick, preferSeats, excludeTypeId)
   if (!cars.length) return null
   return (
     <section
@@ -532,27 +548,50 @@ function CarBlock({
 }
 
 /**
- * MPV cửa lùa - lấy theo LOẠI XE "7 chỗ (MPV Gầm thấp)" trong Admin → Loại xe.
- * Tra theo tên chứ không ghi cứng mã, đổi tên loại xe vẫn chạy đúng.
+ * Mã LOẠI XE "7 chỗ (MPV Gầm thấp)" trong Admin → Loại xe.
+ * Tra theo TÊN (đã bỏ dấu) chứ không ghi cứng mã, đổi tên loại xe vẫn chạy đúng.
+ * Dùng chung: khối MPV lấy đúng loại này, còn khối 7 chỗ thì loại nó ra.
  */
-function MpvSlidingDoor() {
+function useMpvTypeId(): string {
   const { data: types = [] } = useVehicleTypes()
-  // Bỏ dấu rồi mới so, tránh chuyện "Gầm" không khớp vì dấu.
   const plain = (v?: string | null) => (v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  // Ưu tiên loại đang có xe; nếu số đếm chưa kịp về thì vẫn tra theo tên.
   const byName = (list: typeof types) =>
     list.find((t) => plain(t.name).includes('mpv') && plain(t.name).includes('gam thap'))
-  const type = byName(types.filter((t) => (t.carCount ?? 0) > 0)) ?? byName(types)
-  if (!type) return null
+  // Ưu tiên loại đang có xe; nếu số đếm chưa kịp về thì vẫn tra theo tên.
+  return (byName(types.filter((t) => (t.carCount ?? 0) > 0)) ?? byName(types))?.id ?? ''
+}
+
+/** Khối MPV gầm thấp - đứng riêng nên khối 7 chỗ phía trên không lặp lại xe này. */
+function MpvSlidingDoor() {
+  const typeId = useMpvTypeId()
+  if (!typeId) return null
   return (
     <CarBlock
       eyebrow="Rộng rãi tiện lợi"
       title="Dòng MPV sang trọng"
-      to={`/search?vehicleTypeId=${type.id}`}
+      to={`/search?vehicleTypeId=${typeId}`}
       linkText="Xem tất cả"
-      query={{ vehicleTypeId: type.id }}
+      query={{ vehicleTypeId: typeId }}
       pick="random"
       tone="dark"
+    />
+  )
+}
+
+/** Khối 7 chỗ - CỐ Ý bỏ xe MPV gầm thấp vì đã có khối riêng bên dưới. */
+function SevenSeatBlock() {
+  const mpvId = useMpvTypeId()
+  return (
+    <CarBlock
+      eyebrow="Xe gia đình"
+      title="Dòng xe 7 chỗ"
+      to="/search?seats=7"
+      tone="muted"
+      linkText="Xem tất cả"
+      query={{ seats: '7' }}
+      pick="random"
+      limit={8}
+      excludeTypeId={mpvId}
     />
   )
 }

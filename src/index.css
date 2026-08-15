@@ -99,10 +99,11 @@
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
-  /* Điện thoại: nâng cỡ chữ nền để dễ đọc hơn.
-     Mọi cỡ chữ tính theo rem (text-xs, text-sm, text-base…) tự lớn theo. */
+  /* Điện thoại: HẠ cỡ chữ nền cho gọn - trước để 18px nên mọi thứ trông quá to.
+     Mọi cỡ chữ tính theo rem (text-xs, text-sm, text-base…) tự nhỏ theo,
+     nên chỉ cần sửa một chỗ này là cả website đổi. */
   @media (max-width: 639px) {
-    html { font-size: 18px; }
+    html { font-size: 15.5px; }
   }
 
   /* Tôn trọng người dùng tắt hiệu ứng chuyển động */
