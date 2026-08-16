@@ -1,5 +1,6 @@
 import { supabase, supabaseAdmin, STORAGE_BUCKET } from '@/lib/supabase'
 import { compressImage } from '@/lib/image'
+import { deleteR2File, listR2Files, r2Enabled, uploadToR2 } from '@/lib/r2'
 import type { Block } from './blocks'
 
 /* ==================== KIỂU DỮ LIỆU ==================== */
@@ -224,6 +225,7 @@ export type MediaFolder = 'posts' | 'gallery' | 'brands'
 export async function uploadMedia(file: File, folder: MediaFolder = 'posts'): Promise<string> {
   const client = adb()
   const optimized = await compressImage(file, { maxDim: 1800, quality: 0.85 })
+  if (r2Enabled) return uploadToR2(optimized, folder)
   const ext = optimized.name.split('.').pop() || 'jpg'
   const rand = Array.from(crypto.getRandomValues(new Uint8Array(8)))
     .map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -283,10 +285,28 @@ export async function fetchMediaFiles(): Promise<MediaFile[]> {
   for (const folder of MEDIA_FOLDERS) await listFolder('media', folder)
   await listFolder(STORAGE_BUCKET, 'cars')
 
+  /* Ảnh trên R2 (nếu đã bật). Gộp chung một danh sách với ảnh còn ở Supabase để
+     admin chỉ nhìn một chỗ - `bucket: 'r2'` là dấu để lúc xoá biết gọi bên nào. */
+  if (r2Enabled) {
+    try {
+      for (const f of await listR2Files()) {
+        out.push({
+          path: f.key,
+          bucket: 'r2',
+          name: f.key.split('/').pop() ?? f.key,
+          url: f.url,
+          size: f.size,
+          createdAt: f.modified,
+        })
+      }
+    } catch { /* R2 lỗi thì vẫn hiện được ảnh cũ, không chặn cả màn hình */ }
+  }
+
   return out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 }
 
 export async function deleteMediaFile(bucket: string, path: string): Promise<void> {
+  if (bucket === 'r2') { await deleteR2File(path); return }
   const { error } = await adb().storage.from(bucket).remove([path])
   if (error) throw error
 }

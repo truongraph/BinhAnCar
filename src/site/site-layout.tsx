@@ -1,8 +1,8 @@
 import { ArrowUp, Clock, Facebook, Mail, MapPin, Phone, Share2, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useIsMobile } from '@/hooks/use-is-mobile'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { SiteHeader } from './site-header'
 import { MobileBottomNav } from './mobile-nav'
 import { ChangePasswordDialog } from '@/site/account/change-password-dialog'
@@ -329,6 +329,89 @@ const TAB_ORDER = ['/', '/gioi-thieu', '/search', '/dich-vu', '/tin-tuc']
 const tabIndex = (p: string) => TAB_ORDER.findIndex((t) => (t === '/' ? p === '/' : p.startsWith(t)))
 
 /**
+ * NHỚ CHỖ ĐANG XEM.
+ * • Đi tới trang mới (bấm menu, mở chi tiết xe…) → về đầu trang, NGAY trước lượt
+ *   vẽ đầu tiên (useLayoutEffect), nếu không sẽ thấy loáng nội dung ở vị trí cũ
+ *   rồi mới bị kéo lên.
+ * • Quay lại (bấm X đóng chi tiết xe, nút back) → trả đúng chỗ đang đứng lúc
+ *   rời đi, kể cả ở trang chủ, kho xe, dịch vụ hay tin tức.
+ * Vị trí lưu theo TỪNG mục lịch sử (location.key) nên mở cùng một trang ở hai
+ * lần khác nhau vẫn nhớ riêng.
+ */
+function useScrollMemory() {
+  const { key } = useLocation()
+  const navType = useNavigationType()
+
+  /* Ghi lại vị trí cuộn của mục lịch sử hiện tại (gộp theo khung hình cho nhẹ).
+     Lúc dọn dẹp phải ghi theo giá trị ĐÃ THẤY GẦN NHẤT, tuyệt đối không đọc
+     window.scrollY nữa: khi rời trang, phần đưa-về-đầu-trang (chạy trong layout
+     effect) đã kịp kéo về 0 trước lượt dọn dẹp này, ghi lại là mất sạch chỗ cũ. */
+  const seenY = useRef(0)
+  useEffect(() => {
+    seenY.current = window.scrollY
+    let raf = 0
+    /* Vừa bấm vào một liên kết là CHỐT luôn vị trí lúc đó. Sau cú bấm, ảnh phía
+       trên có thể tải xong làm trang dài ra, trình duyệt tự đẩy vị trí cuộn theo
+       - ghi nhận mấy con số đó thì lúc quay lại sẽ dừng lệch cả trăm pixel. */
+    let locked = false
+    const write = () => sessionStorage.setItem(`sy:${key}`, String(Math.round(seenY.current)))
+    const save = () => {
+      if (locked) return
+      seenY.current = window.scrollY
+      if (raf) return
+      raf = requestAnimationFrame(() => { raf = 0; write() })
+    }
+    const onClick = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement | null)?.closest?.('a[href],button')) return
+      seenY.current = window.scrollY
+      locked = true
+      write()
+      // Ở lại trang (bấm nút thường) thì mở khoá để tiếp tục ghi bình thường.
+      window.setTimeout(() => { locked = false }, 700)
+    }
+    window.addEventListener('scroll', save, { passive: true })
+    document.addEventListener('click', onClick, true)
+    return () => {
+      cancelAnimationFrame(raf)
+      write()
+      window.removeEventListener('scroll', save)
+      document.removeEventListener('click', onClick, true)
+    }
+  }, [key])
+
+  useLayoutEffect(() => {
+    if (navType !== 'POP') { scrollTopInstant(); return }
+    const want = Number(sessionStorage.getItem(`sy:${key}`) || 0)
+    if (!want) { scrollTopInstant(); return }
+    /* Lúc vừa quay lại, nội dung (ảnh, danh sách xe…) chưa tải xong nên trang
+       còn ngắn, cuộn tới đâu bị chặn tới đó. Cứ thử lại cho tới khi tới đúng chỗ
+       hoặc hết 3 giây (dữ liệu về chậm hơn thế thì thôi, đừng giật nữa).
+       Người dùng tự cuộn tay là dừng ngay, không giành với họ. */
+    let stop = false
+    const giveUp = () => { stop = true }
+    window.addEventListener('wheel', giveUp, { once: true, passive: true })
+    window.addEventListener('touchstart', giveUp, { once: true, passive: true })
+    /* Giữ vị trí suốt 4 giây đầu chứ không dừng ngay khi vừa tới nơi: trang chủ
+       và mấy trang nhiều ảnh còn dựng thêm khối sau khi dữ liệu về, mỗi lần như
+       vậy là nội dung xô lên xuống - phải kéo lại mới đứng đúng chỗ. */
+    const until = performance.now() + 4000
+    const restore = () => {
+      if (stop) return
+      if (Math.abs(window.scrollY - want) > 2) {
+        window.scrollTo({ top: want, left: 0, behavior: 'instant' as ScrollBehavior })
+      }
+      if (performance.now() < until) requestAnimationFrame(restore)
+    }
+    restore()
+    return () => {
+      stop = true
+      window.removeEventListener('wheel', giveUp)
+      window.removeEventListener('touchstart', giveUp)
+    }
+  }, [key, navType])
+}
+
+/**
  * Tải trước mã của các trang hay bấm sang nhất, vào lúc trình duyệt rảnh.
  * Mỗi trang là một gói mã tải riêng; chưa có sẵn thì lúc bấm phải chờ tải, màn
  * hình chớp qua khung chờ (logo) - trông y như trang bị nạp lại và hiệu ứng
@@ -400,8 +483,7 @@ function MobilePageTransition({ children }: { children: ReactNode }) {
 
 export function SiteLayout() {
   const s = useSettings((x) => x.settings)
-  const { pathname } = useLocation()
-  useEffect(() => { scrollTopInstant() }, [pathname])
+  useScrollMemory()
   usePrefetchRoutes()
 
   // Mỗi thứ một dòng riêng: số điện thoại, giờ làm việc, email, địa chỉ.

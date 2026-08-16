@@ -61,8 +61,14 @@ export function MobileBottomNav() {
 
   const go = (t: Tab) => {
     if (!t.to) return
-    if (t.auth && isBackend && !userId) openLogin(t.to)
-    else navigate(t.to)
+    if (t.auth && isBackend && !userId) { openLogin(t.to); return }
+    /* Bấm lại chính mục đang mở → cuộn về đầu trang (kiểu app). Đổi sang mục
+       khác thì bố cục chung đã tự đưa về đầu trang rồi. */
+    if (pathname === t.to) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    navigate(t.to)
   }
 
   return (

@@ -35,7 +35,14 @@
     content="Bình An Car cung cấp dịch vụ cho thuê xe tự lái, xe có tài, xe hoa - xe cưới và ký gửi ô tô tại TP.HCM. Đa dạng dòng xe, thủ tục nhanh gọn, giá minh bạch và hỗ trợ tận tâm." />
 
   <meta name="author" content="Bình An Car" />
-  <meta name="robots" content="index, follow" />
+  <!-- LƯU Ý: Google đã BỎ đọc thẻ keywords từ 2009 (Bing cũng vậy), nên thẻ này
+       KHÔNG giúp lên hạng. Giữ lại vì một số công cụ chấm điểm SEO trong nước
+       vẫn dò tìm nó. Từ khoá thật sự có tác dụng nằm ở <title>, <h1> và nội dung. -->
+  <meta name="keywords"
+    content="thuê xe tự lái, cho thuê xe tự lái tphcm, thuê xe tự lái giá rẻ, thuê xe có tài, thuê xe hoa xe cưới, thuê xe 4 chỗ, thuê xe 7 chỗ, thuê xe sang, ký gửi ô tô, Bình An Car" />
+  <!-- max-image-preview:large → Google được phép hiện ảnh LỚN cạnh kết quả tìm kiếm
+       (mặc định chỉ hiện ảnh nhỏ xíu); max-snippet:-1 → không giới hạn độ dài đoạn mô tả. -->
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 
   <link rel="canonical" href="%VITE_SITE_URL%/" />
 
@@ -71,6 +78,28 @@
   <meta name="twitter:image" content="%VITE_SITE_URL%/nen.png" />
 
   <meta name="twitter:image:alt" content="Bình An Car - Dịch vụ cho thuê xe tại TP.HCM" />
+
+  <!-- Nhận diện doanh nghiệp cho Google (tên - logo - địa bàn phục vụ).
+       Nằm thẳng trong HTML nên bot đọc được ngay, không phải chờ chạy JavaScript.
+       data-ssr: đây là bản DỰ PHÒNG. Trang nào tự khai dữ liệu riêng (trang chủ
+       khai kèm hotline/địa chỉ thật, trang xe khai Product + giá) thì khi chạy
+       xong sẽ gỡ khối này đi - tránh hai khối cùng mô tả một thứ. -->
+  <script type="application/ld+json" data-ssr="1">
+  {
+    "@context": "https://schema.org",
+    "@type": "AutoRental",
+    "name": "Bình An Car",
+    "url": "%VITE_SITE_URL%/",
+    "logo": "%VITE_SITE_URL%/logongang.png",
+    "image": "%VITE_SITE_URL%/nen.png",
+    "description": "Cho thuê xe tự lái, xe có tài, xe hoa - xe cưới và ký gửi ô tô tại TP.HCM.",
+    "areaServed": { "@type": "City", "name": "Thành phố Hồ Chí Minh" },
+    "priceRange": "₫₫",
+    "currenciesAccepted": "VND",
+    "address": { "@type": "PostalAddress", "addressLocality": "Thành phố Hồ Chí Minh", "addressCountry": "VN" }
+  }
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"

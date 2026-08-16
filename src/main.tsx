@@ -17,6 +17,11 @@ if (SUPABASE_ORIGIN) {
   }
 }
 
+/* Tự lo việc nhớ chỗ đang xem (xem useScrollMemory trong site-layout).
+   Để trình duyệt tự khôi phục thì hai bên tranh nhau: nó nhảy về một chỗ, mã của
+   mình nhảy về chỗ khác, kết quả là trang giật rồi dừng sai vị trí. */
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />

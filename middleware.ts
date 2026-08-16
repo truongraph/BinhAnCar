@@ -1,0 +1,399 @@
+/* =====================================================================
+   THẺ CHIA SẺ (Open Graph) CHO XE & BÀI VIẾT
+   ---------------------------------------------------------------------
+   Website này là ứng dụng chạy hoàn toàn ở trình duyệt: mọi trang đều trả về
+   cùng một index.html rồi mã JavaScript mới dựng nội dung. Con bot của
+   Facebook/Zalo KHÔNG chạy JavaScript, nên nó chỉ đọc được mấy thẻ mô tả mặc
+   định trong index.html - dán link xe nào cũng ra đúng một khung xem trước.
+
+   Middleware này chạy ở phía máy chủ Vercel, TRƯỚC khi trả file: gặp đường dẫn
+   chi tiết xe / bài viết / dịch vụ thì đọc dữ liệu từ Supabase rồi chèn thẳng
+   thẻ og:title, og:description, og:image vào HTML. Người dùng thật vẫn nhận
+   đúng trang như cũ (chỉ khác phần thẻ ở <head>), địa chỉ không đổi, không phải
+   chuyển hướng qua link trung gian.
+   ===================================================================== */
+
+export const config = {
+  matcher: [
+    // Trang chi tiết - nội dung lấy từ cơ sở dữ liệu.
+    '/cars/:id', '/tin-tuc/:slug', '/dich-vu/:slug',
+    /* Trang cố định - trước đây mọi đường dẫn đều nhận chung thẻ của trang chủ,
+       nghĩa là Google thấy 9 trang TRÙNG TÊN và tệ hơn nữa là thẻ canonical đều
+       trỏ về "/" - tức là tự khai báo "mấy trang này là bản sao của trang chủ,
+       đừng lập chỉ mục". Đây là lỗi nặng nhất về SEO của bản cũ. */
+    '/', '/search', '/gioi-thieu', '/dich-vu', '/tin-tuc',
+    '/lien-he', '/thu-vien-anh', '/khach-hang', '/chinh-sach-bao-mat',
+  ],
+}
+
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? ''
+const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ''
+const SITE_NAME = 'Bình An Car'
+
+const esc = (s: string) =>
+  (s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+
+const money = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`
+
+/** Gộp xuống dòng, cắt bớt cho vừa khung xem trước của Facebook/Zalo. */
+const trim = (s: string, max = 200) => {
+  const one = (s ?? '').replace(/\s+/g, ' ').trim()
+  return one.length > max ? `${one.slice(0, max - 1).trimEnd()}…` : one
+}
+
+/** Gọi PostgREST của Supabase bằng khoá công khai (chỉ đọc). */
+async function sb(path: string) {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return null
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${SUPABASE_KEY}` },
+    })
+    if (!res.ok) return null
+    const rows = (await res.json()) as unknown[]
+    return rows?.[0] ?? null
+  } catch {
+    return null
+  }
+}
+
+type Meta = {
+  title: string
+  desc: string
+  image: string
+  type: string
+  /** Dữ liệu có cấu trúc (schema.org) để Google hiểu trang này nói về cái gì. */
+  jsonLd?: unknown
+  /** Ghi đè thẻ robots (dùng cho trang lọc phức tạp - xem searchMeta). */
+  robots?: string
+  /** Ghi đè canonical (gộp mấy biến thể lọc về một trang chuẩn). */
+  canonical?: string
+}
+
+const TRANS_LABEL: Record<string, string> = { AUTOMATIC: 'Số Tự Động', MANUAL: 'Số Sàn' }
+const FUEL_LABEL: Record<string, string> = { GASOLINE: 'Xăng', DIESEL: 'Dầu', ELECTRIC: 'Điện', HYBRID: 'Hybrid' }
+
+/**
+ * Tiêu đề & mô tả riêng cho từng trang cố định.
+ * Nguyên tắc: tiêu đề ≤ ~60 ký tự, đặt từ khoá chính lên đầu rồi mới tới tên
+ * thương hiệu; mô tả 150-160 ký tự, có địa bàn (TP.HCM) và lời mời hành động.
+ */
+const PAGES: Record<string, { title: string; desc: string }> = {
+  '/': {
+    title: 'Cho Thuê Xe Tự Lái TP.HCM Giá Rẻ | Bình An Car',
+    desc: 'Cho thuê xe tự lái tại TP.HCM: xe đời mới 4-7 chỗ, xe sang, MPV. Thủ tục nhanh gọn, giá minh bạch, giao xe tận nơi, hỗ trợ 24/7. Gọi ngay để nhận báo giá.',
+  },
+  '/search': {
+    title: 'Kho Xe Tự Lái - Bảng Giá Thuê Xe Mới Nhất | Bình An Car',
+    desc: 'Danh sách xe tự lái đang cho thuê tại TP.HCM kèm giá theo ngày. Lọc theo hãng xe, số chỗ, truyền động, nhiên liệu và tiện ích để chọn xe hợp nhu cầu.',
+  },
+  '/gioi-thieu': {
+    title: 'Giới Thiệu Bình An Car - Cho Thuê Xe Tự Lái Uy Tín',
+    desc: 'Bình An Car cho thuê xe tự lái, xe có tài, xe hoa - xe cưới và nhận ký gửi ô tô tại TP.HCM. Xe đời mới, hợp đồng rõ ràng, phụ phí công khai.',
+  },
+  '/dich-vu': {
+    title: 'Dịch Vụ Thuê Xe Tự Lái, Xe Có Tài, Xe Cưới | Bình An Car',
+    desc: 'Các dịch vụ của Bình An Car tại TP.HCM: cho thuê xe tự lái, thuê xe có tài xế, xe hoa - xe cưới và ký gửi ô tô. Báo giá rõ ràng, giao xe tận nơi.',
+  },
+  '/tin-tuc': {
+    title: 'Tin Tức & Kinh Nghiệm Thuê Xe Tự Lái | Bình An Car',
+    desc: 'Kinh nghiệm thuê xe tự lái, mẹo lái xe đường dài, gợi ý điểm đến và các chương trình ưu đãi mới nhất của Bình An Car.',
+  },
+  '/lien-he': {
+    title: 'Liên Hệ Thuê Xe - Bình An Car TP.HCM',
+    desc: 'Liên hệ Bình An Car để thuê xe tự lái tại TP.HCM: hotline, Zalo, địa chỉ văn phòng và bản đồ đường đi. Hỗ trợ tư vấn và báo giá nhanh.',
+  },
+  '/thu-vien-anh': {
+    title: 'Thư Viện Ảnh Xe Cho Thuê | Bình An Car',
+    desc: 'Hình ảnh thực tế các dòng xe đang cho thuê tại Bình An Car - xe tự lái, xe cưới, xe sang tại TP.HCM.',
+  },
+  '/khach-hang': {
+    title: 'Khách Hàng Nói Gì Về Bình An Car',
+    desc: 'Cảm nhận của khách hàng đã thuê xe tự lái tại Bình An Car TP.HCM: chất lượng xe, thủ tục và cách phục vụ.',
+  },
+  '/chinh-sach-bao-mat': {
+    title: 'Chính Sách Bảo Mật | Bình An Car',
+    desc: 'Chính sách bảo mật thông tin khách hàng của Bình An Car: dữ liệu thu thập, mục đích sử dụng và cách bảo vệ.',
+  },
+}
+
+/** Thẻ cho một chiếc xe: tên đầy đủ + thông số chính + giá thuê. */
+async function carMeta(id: string): Promise<Meta | null> {
+  const row = (await sb(
+    `cars?id=eq.${encodeURIComponent(id)}&select=name,year,seats,daily_price,price_note,transmission,fuel,` +
+    `brand:brands(name),model:car_models(name),vehicleType:vehicle_types(name),images:car_images(url,is_cover,sort_no)`,
+  )) as any
+  if (!row) return null
+
+  const name = [row.brand?.name, row.model?.name, row.name, row.year].filter(Boolean).join(' ')
+  const TRANS: Record<string, string> = { AUTOMATIC: 'Số tự động', MANUAL: 'Số sàn' }
+  const FUEL: Record<string, string> = { GASOLINE: 'Xăng', DIESEL: 'Dầu', ELECTRIC: 'Điện', HYBRID: 'Hybrid' }
+
+  // Dòng mô tả: giá trước (khách quan tâm nhất), rồi tới thông số.
+  const price = row.price_note
+    ? String(row.price_note)
+    : row.daily_price
+      ? `${money(Number(row.daily_price))}/ngày`
+      : 'Giá liên hệ'
+  const typeName = String(row.vehicleType?.name ?? '')
+  const specs = [
+    typeName,
+    // Tên loại xe thường đã kèm số chỗ ("4 chỗ (Sedan)") - đừng nhắc lại lần nữa.
+    row.seats && !/chỗ/i.test(typeName) ? `${row.seats} chỗ` : '',
+    TRANS[row.transmission] ?? '',
+    FUEL[row.fuel] ?? '',
+  ].filter(Boolean).join(' · ')
+
+  // Ảnh bìa; không đánh dấu bìa thì lấy ảnh đầu tiên theo thứ tự.
+  const imgs = ((row.images ?? []) as { url: string; is_cover: boolean; sort_no: number }[])
+    .slice()
+    .sort((a, b) => (b.is_cover ? 1 : 0) - (a.is_cover ? 1 : 0) || (a.sort_no ?? 0) - (b.sort_no ?? 0))
+
+  const title = trim(`Thuê xe ${name} tự lái - ${SITE_NAME}`, 95)
+  const desc = trim(`Thuê ${name} ${price}. ${specs}. Giao xe tận nơi, thủ tục nhanh gọn.`)
+  return {
+    title,
+    desc,
+    image: imgs[0]?.url ?? '',
+    type: 'product',
+    // Product + giá thuê: Google có thể hiện thẳng giá ngay trên kết quả tìm kiếm.
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name,
+      description: desc,
+      ...(imgs[0]?.url ? { image: imgs[0].url } : {}),
+      ...(row.brand?.name ? { brand: { '@type': 'Brand', name: row.brand.name } } : {}),
+      ...(row.daily_price
+        ? {
+            offers: {
+              '@type': 'Offer',
+              price: String(Math.round(Number(row.daily_price))),
+              priceCurrency: 'VND',
+              availability: 'https://schema.org/InStock',
+              seller: { '@type': 'Organization', name: SITE_NAME },
+            },
+          }
+        : {}),
+    },
+  }
+}
+
+/** Thẻ cho bài viết / dịch vụ: ưu tiên tiêu đề & mô tả SEO nếu admin đã nhập. */
+async function postMeta(type: 'news' | 'service', slug: string): Promise<Meta | null> {
+  const row = (await sb(
+    `posts?type=eq.${type}&slug=eq.${encodeURIComponent(slug)}&published=eq.true` +
+    `&select=title,excerpt,cover_url,seo_title,seo_description,published_at,updated_at`,
+  )) as any
+  if (!row) return null
+  const title = trim(row.seo_title || `${row.title} - ${SITE_NAME}`, 95)
+  const desc = trim(row.seo_description || row.excerpt || `${row.title} - ${SITE_NAME}`)
+  return {
+    title,
+    desc,
+    image: row.cover_url ?? '',
+    type: 'article',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': type === 'news' ? 'NewsArticle' : 'Service',
+      headline: trim(row.title, 110),
+      name: row.title,
+      description: desc,
+      ...(row.cover_url ? { image: row.cover_url } : {}),
+      ...(row.published_at ? { datePublished: row.published_at } : {}),
+      ...(row.updated_at ? { dateModified: row.updated_at } : {}),
+      ...(type === 'news'
+        ? { author: { '@type': 'Organization', name: SITE_NAME } }
+        : { provider: { '@type': 'Organization', name: SITE_NAME }, areaServed: 'Thành phố Hồ Chí Minh' }),
+      publisher: { '@type': 'Organization', name: SITE_NAME },
+    },
+  }
+}
+
+/**
+ * TRANG KHO XE CÓ LỌC (/search?...)
+ *
+ * Mỗi bộ lọc là một từ khoá dài người ta hay gõ: "thuê xe Kia tự lái",
+ * "thuê xe 7 chỗ tự lái tphcm"… Thay vì để tất cả dùng chung một tiêu đề, ở đây
+ * sinh tiêu đề & mô tả riêng cho từng bộ lọc ĐƠN (một tiêu chí).
+ *
+ * Lọc từ HAI tiêu chí trở lên thì gắn `noindex`: mấy tổ hợp đó nhiều vô kể mà
+ * nội dung gần như trùng nhau - để Google lập chỉ mục hết chỉ tổ loãng, còn bị
+ * đánh giá là trang mỏng. Vẫn để `follow` cho bot đi tiếp vào từng xe.
+ */
+async function searchMeta(sp: URLSearchParams, origin: string): Promise<Meta | null> {
+  const base = PAGES['/search']
+  const fallback: Meta = {
+    title: base.title,
+    desc: base.desc,
+    image: `${origin}/nen.png`,
+    type: 'website',
+    canonical: `${origin}/search`,
+  }
+
+  // Chỉ mấy tiêu chí này mới đáng có trang riêng; sắp xếp/từ khoá/giá thì không.
+  const FACETS = ['brandId', 'modelIds', 'seats', 'vehicleTypeId', 'transmission', 'fuel', 'color'] as const
+  const used = FACETS.filter((k) => sp.get(k))
+  const extra = ['q', 'minPrice', 'maxPrice', 'maxConsumption', 'yearFrom', 'yearTo', 'features'].some((k) => sp.get(k))
+
+  if (used.length === 0 && !extra) return null // không lọc gì → dùng thẻ chuẩn của /search
+  if (used.length !== 1 || extra) return { ...fallback, robots: 'noindex, follow' }
+
+  const facet = used[0]
+  const value = sp.get(facet)!
+  let label = ''
+  let filter = ''
+
+  if (facet === 'brandId') {
+    label = String(((await sb(`brands?id=eq.${encodeURIComponent(value)}&select=name`)) as any)?.name ?? '')
+    filter = `brand_id=eq.${encodeURIComponent(value)}`
+  } else if (facet === 'modelIds') {
+    const one = value.split(',')[0]
+    label = String(((await sb(`car_models?id=eq.${encodeURIComponent(one)}&select=name`)) as any)?.name ?? '')
+    filter = `model_id=eq.${encodeURIComponent(one)}`
+  } else if (facet === 'vehicleTypeId') {
+    label = String(((await sb(`vehicle_types?id=eq.${encodeURIComponent(value)}&select=name`)) as any)?.name ?? '')
+    filter = `vehicle_type_id=eq.${encodeURIComponent(value)}`
+  } else if (facet === 'seats') {
+    // "4,5" là gộp nhiều mức chỗ ngồi - không phải một từ khoá gọn, bỏ qua.
+    if (value.includes(',')) return { ...fallback, robots: 'noindex, follow' }
+    label = `${value} Chỗ`
+    filter = `seats=eq.${encodeURIComponent(value)}`
+  } else if (facet === 'transmission') {
+    label = TRANS_LABEL[value] ?? ''
+    filter = `transmission=eq.${encodeURIComponent(value)}`
+  } else if (facet === 'fuel') {
+    label = FUEL_LABEL[value] ?? ''
+    filter = `fuel=eq.${encodeURIComponent(value)}`
+  } else if (facet === 'color') {
+    label = `Màu ${value}`
+    filter = `color=eq.${encodeURIComponent(value)}`
+  }
+
+  if (!label) return { ...fallback, robots: 'noindex, follow' }
+
+  // Đếm xe đang có để đưa số thật vào mô tả - đoạn mô tả có số liệu dễ được bấm hơn.
+  let count = 0
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/cars?select=id&status=eq.AVAILABLE&${filter}&limit=500`,
+      { headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${SUPABASE_KEY}` } },
+    )
+    if (res.ok) count = ((await res.json()) as unknown[]).length
+  } catch { /* không đếm được thì thôi */ }
+
+  // Hết xe cho tiêu chí này → đừng để Google lập chỉ mục một trang trống.
+  if (count === 0) return { ...fallback, robots: 'noindex, follow' }
+
+  // Tên loại xe hay có ngoặc ("7 chỗ (SUV Gầm cao)") - bỏ ngoặc cho tiêu đề gọn.
+  const name = label.replace(/[()]/g, '').replace(/\s+/g, ' ').trim()
+  const title = trim(`Thuê Xe ${name} Tự Lái TP.HCM - Bảng Giá Mới Nhất | ${SITE_NAME}`, 95)
+  const desc = trim(
+    `${SITE_NAME} hiện có ${count} xe ${name} cho thuê tự lái tại TP.HCM. ` +
+    `Xe đời mới, giá minh bạch, thủ tục nhanh gọn, giao xe tận nơi. Xem bảng giá và đặt xe ngay.`,
+  )
+  return {
+    title,
+    desc,
+    image: `${origin}/nen.png`,
+    type: 'website',
+    // Tự trỏ về chính nó (kèm bộ lọc) để Google hiểu đây là trang riêng, đáng xếp hạng.
+    canonical: `${origin}/search?${facet}=${encodeURIComponent(value)}`,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: title,
+      description: desc,
+      url: `${origin}/search?${facet}=${encodeURIComponent(value)}`,
+      isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: `${origin}/` },
+    },
+  }
+}
+
+/** Thay các thẻ mô tả sẵn có trong index.html bằng thẻ của trang này. */
+function inject(html: string, meta: Meta, url: string) {
+  const cleaned = html
+    .replace(/<title>[\s\S]*?<\/title>/i, '')
+    .replace(/<meta\s+name="description"[^>]*>/gi, '')
+    .replace(/<meta\s+property="og:[^"]*"[^>]*>/gi, '')
+    .replace(/<meta\s+name="twitter:[^"]*"[^>]*>/gi, '')
+    .replace(/<link\s+rel="canonical"[^>]*>/gi, '')
+    // Bỏ khối nhận diện doanh nghiệp dự phòng khi trang này đã có khối riêng.
+    .replace(meta.jsonLd ? /<script type="application\/ld\+json" data-ssr="1">[\s\S]*?<\/script>/gi : /(?!)/g, '')
+    // Trang lọc phức tạp cần thẻ robots riêng → thay luôn thẻ mặc định.
+    .replace(meta.robots ? /<meta\s+name="robots"[^>]*>/gi : /(?!)/g, '')
+
+  const tags = `
+<title>${esc(meta.title)}</title>
+<meta name="description" content="${esc(meta.desc)}" />
+${meta.robots ? `<meta name="robots" content="${esc(meta.robots)}" />` : ''}
+<link rel="canonical" href="${esc(meta.canonical ?? url)}" />
+<meta property="og:site_name" content="${SITE_NAME}" />
+<meta property="og:locale" content="vi_VN" />
+<meta property="og:type" content="${meta.type}" />
+<meta property="og:url" content="${esc(url)}" />
+<meta property="og:title" content="${esc(meta.title)}" />
+<meta property="og:description" content="${esc(meta.desc)}" />
+${meta.image ? `<meta property="og:image" content="${esc(meta.image)}" />` : ''}
+<meta name="twitter:card" content="${meta.image ? 'summary_large_image' : 'summary'}" />
+<meta name="twitter:title" content="${esc(meta.title)}" />
+<meta name="twitter:description" content="${esc(meta.desc)}" />
+${meta.image ? `<meta name="twitter:image" content="${esc(meta.image)}" />` : ''}
+${meta.jsonLd ? `<script type="application/ld+json" data-ssr="1">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
+`
+  return cleaned.replace(/<head>/i, `<head>${tags}`)
+}
+
+export default async function middleware(req: Request) {
+  const url = new URL(req.url)
+  const path = url.pathname
+
+  let meta: Meta | null = null
+  let m: RegExpMatchArray | null
+  if ((m = path.match(/^\/cars\/([^/]+)$/))) meta = await carMeta(decodeURIComponent(m[1]))
+  else if ((m = path.match(/^\/tin-tuc\/([^/]+)$/))) meta = await postMeta('news', decodeURIComponent(m[1]))
+  else if ((m = path.match(/^\/dich-vu\/([^/]+)$/))) meta = await postMeta('service', decodeURIComponent(m[1]))
+  else if (path === '/search') meta = await searchMeta(url.searchParams, url.origin)
+
+  if (!meta && PAGES[path]) {
+    const p = PAGES[path]
+    meta = {
+      title: p.title,
+      desc: p.desc,
+      image: `${url.origin}/nen.png`,
+      type: 'website',
+      // Trang chủ khai báo thêm ô tìm kiếm để Google có thể hiện ngay dưới kết quả.
+      jsonLd: path === '/'
+        ? {
+            '@context': 'https://schema.org',
+            '@type': 'WebSite',
+            name: SITE_NAME,
+            url: `${url.origin}/`,
+            inLanguage: 'vi-VN',
+            potentialAction: {
+              '@type': 'SearchAction',
+              target: { '@type': 'EntryPoint', urlTemplate: `${url.origin}/search?q={search_term_string}` },
+              'query-input': 'required name=search_term_string',
+            },
+          }
+        : undefined,
+    }
+  }
+
+  // Không lấy được dữ liệu → để nguyên luồng cũ, trang vẫn chạy bình thường.
+  if (!meta) return undefined
+  const shell = await fetch(new URL('/index.html', url.origin))
+  if (!shell.ok) return undefined
+
+  const html = inject(await shell.text(), meta, `${url.origin}${path}`)
+  return new Response(html, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      // Cho phép lưu đệm ngắn ở CDN, sửa nội dung là 5 phút sau có bản mới.
+      'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=600',
+    },
+  })
+}

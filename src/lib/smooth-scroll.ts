@@ -76,8 +76,19 @@ export function destroySmoothScroll() {
   onMqChange = null
 }
 
-/** Cuộn về đầu trang TỨC THÌ (dùng khi chuyển trang, không animate). */
+/**
+ * Cuộn về đầu trang TỨC THÌ (dùng khi chuyển trang, không animate).
+ * Phải ghi rõ behavior: 'instant'. `window.scrollTo(0, 0)` vẫn nghe theo
+ * `html { scroll-behavior: smooth }` trong CSS, nên lúc đổi trang nó sẽ TRƯỢT
+ * dần từ vị trí cũ về đầu - người dùng thấy nội dung cuối trang cũ rồi mới bị
+ * kéo lên, y như trang bị giật.
+ */
 export function scrollTopInstant() {
-  if (lenis) lenis.scrollTo(0, { immediate: true })
-  else if (typeof window !== 'undefined') window.scrollTo(0, 0)
+  if (lenis) { lenis.scrollTo(0, { immediate: true }); return }
+  if (typeof window === 'undefined') return
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+  } catch {
+    window.scrollTo(0, 0)
+  }
 }

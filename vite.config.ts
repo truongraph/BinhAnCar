@@ -34,28 +34,95 @@ function sitemapPlugin(env: Record<string, string>): Plugin {
     async closeBundle() {
       const url = env.VITE_SUPABASE_URL
       const key = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY
-      let carPaths: string[] = []
-      try {
-        if (url && key) {
-          const res = await fetch(`${url}/rest/v1/cars?select=id&status=eq.AVAILABLE&limit=2000`, {
-            headers: { apikey: key, authorization: `Bearer ${key}` },
-          })
-          if (res.ok) {
-            const rows = (await res.json()) as { id: string }[]
-            carPaths = rows.map((r) => `/cars/${r.id}`)
-          }
-        }
-      } catch (e) {
-        console.warn('[sitemap] không lấy được danh sách xe, dùng sitemap tĩnh:', (e as Error).message)
+      const rest = async <T>(q: string): Promise<T[]> => {
+        if (!url || !key) return []
+        const res = await fetch(`${url}/rest/v1/${q}`, {
+          headers: { apikey: key, authorization: `Bearer ${key}` },
+        })
+        return res.ok ? ((await res.json()) as T[]) : []
       }
-      const urls = [
-        ...staticPaths.map((s) => `  <url>\n    <loc>${base}${s.path}</loc>\n    <changefreq>${s.freq}</changefreq>\n    <priority>${s.prio}</priority>\n  </url>`),
-        ...carPaths.map((p) => `  <url>\n    <loc>${base}${p}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`),
-      ]
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
+
+      type Entry = { path: string; freq: string; prio: string; lastmod?: string }
+      let dynamic: Entry[] = []
+      let facets: Entry[] = []
+      try {
+        const [cars, posts] = await Promise.all([
+          rest<{ id: string; updated_at?: string; brand_id?: string; vehicle_type_id?: string; seats?: number; transmission?: string; fuel?: string }>(
+            'cars?select=id,updated_at,brand_id,vehicle_type_id,seats,transmission,fuel&status=eq.AVAILABLE&limit=2000',
+          ),
+          // Bài viết & dịch vụ trước đây KHÔNG có trong sitemap - Google phải tự
+          // mò ra, vào chỉ mục rất chậm. Giờ khai báo đủ, kèm ngày cập nhật.
+          rest<{ slug: string; type: string; updated_at?: string; published_at?: string }>(
+            'posts?select=slug,type,updated_at,published_at&published=eq.true&limit=2000',
+          ),
+        ])
+        dynamic = [
+          ...cars.map((c) => ({ path: `/cars/${c.id}`, freq: 'weekly', prio: '0.8', lastmod: c.updated_at })),
+          ...posts
+            .filter((p) => p.type === 'news' || p.type === 'service')
+            .map((p) => ({
+              path: `${p.type === 'news' ? '/tin-tuc' : '/dich-vu'}/${p.slug}`,
+              freq: p.type === 'news' ? 'monthly' : 'yearly',
+              prio: p.type === 'news' ? '0.7' : '0.8',
+              lastmod: p.updated_at ?? p.published_at,
+            })),
+        ]
+        /* Trang lọc theo MỘT tiêu chí (hãng xe, loại xe, số chỗ, truyền động,
+           nhiên liệu) có tiêu đề & mô tả riêng - xem searchMeta trong
+           middleware.ts. Khai báo vào sitemap để Google biết đường vào; chỉ lấy
+           tiêu chí đang thật sự có xe. */
+        const uniq = (key: keyof (typeof cars)[number], param: string) => {
+          const seen = new Set<string>()
+          for (const c of cars) {
+            const v = c[key]
+            if (v !== undefined && v !== null && v !== '') seen.add(String(v))
+          }
+          return [...seen].map((v) => ({
+            path: `/search?${param}=${encodeURIComponent(v)}`,
+            freq: 'weekly',
+            prio: '0.7',
+          }))
+        }
+        facets = [
+          ...uniq('brand_id', 'brandId'),
+          ...uniq('vehicle_type_id', 'vehicleTypeId'),
+          ...uniq('seats', 'seats'),
+          ...uniq('transmission', 'transmission'),
+          ...uniq('fuel', 'fuel'),
+        ]
+      } catch (e) {
+        console.warn('[sitemap] không lấy được dữ liệu, dùng sitemap tĩnh:', (e as Error).message)
+      }
+
+      const toUrl = (e: Entry) =>
+        `  <url>\n    <loc>${base}${e.path}</loc>\n` +
+        (e.lastmod ? `    <lastmod>${String(e.lastmod).slice(0, 10)}</lastmod>\n` : '') +
+        `    <changefreq>${e.freq}</changefreq>\n    <priority>${e.prio}</priority>\n  </url>`
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...staticPaths, ...facets, ...dynamic].map(toUrl).join('\n')}\n</urlset>\n`
+      /* robots.txt phải trỏ đúng tên miền ĐANG chạy. File tĩnh trong /public ghi
+         cứng binhancar.vn, mà web đang ở vercel.app → Google tải sitemap không
+         được. Sinh lại theo VITE_SITE_URL cho khớp. */
+      const robots = [
+        '# robots.txt - Bình An Car (cho thuê xe tự lái)',
+        '# Cho phép mọi công cụ tìm kiếm thu thập trang khách, CHẶN khu vực quản trị.',
+        '',
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /account',
+        '',
+        `Sitemap: ${base}/sitemap.xml`,
+        '',
+      ].join('\n')
       try {
         writeFileSync(path.resolve(__dirname, 'dist/sitemap.xml'), xml)
-        console.log(`[sitemap] đã ghi dist/sitemap.xml - ${staticPaths.length} trang + ${carPaths.length} xe`)
+        writeFileSync(path.resolve(__dirname, 'dist/robots.txt'), robots)
+        const posts = dynamic.length - dynamic.filter((d) => d.path.startsWith('/cars/')).length
+        console.log(
+          `[sitemap] đã ghi dist/sitemap.xml - ${staticPaths.length} trang + ${dynamic.length - posts} xe` +
+          ` + ${posts} bài viết/dịch vụ + ${facets.length} trang lọc`,
+        )
       } catch (e) {
         console.warn('[sitemap] không ghi được file:', (e as Error).message)
       }

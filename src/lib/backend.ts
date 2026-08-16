@@ -10,6 +10,7 @@ import { DEFAULT_ABOUT_PAGE, DEFAULT_CONTACT_PAGE, DEFAULT_MENU, DEFAULT_SETTING
 import { ACTIVE_HOLD, WEBSITE_LOCK } from '@/features/inquiries/status'
 import { normalizeVN } from '@/lib/format'
 import { compressImage } from '@/lib/image'
+import { r2Enabled, uploadToR2 } from '@/lib/r2'
 
 /** Client mặc định (website/khách + đọc công khai). */
 function db() {
@@ -259,10 +260,14 @@ export async function setCarStatus(id: string, status: 'AVAILABLE' | 'HIDDEN') {
   if (error) throw error
 }
 
-/* ---------------- UPLOAD ẢNH (Supabase Storage) ---------------- */
+/* ---------------- UPLOAD ẢNH ----------------
+   Cấu hình R2 rồi thì ảnh mới lên Cloudflare R2 (rẻ, không tính phí băng thông
+   đi ra); chưa cấu hình thì vẫn dùng Supabase Storage như trước. Ảnh cũ lưu
+   đường dẫn tuyệt đối trong CSDL nên đổi kho không ảnh hưởng gì tới chúng. */
 export async function uploadCarImage(file: File): Promise<string> {
   const client = adb()
   const optimized = await compressImage(file, { maxDim: 1600, quality: 0.82 })
+  if (r2Enabled) return uploadToR2(optimized, 'cars')
   const ext = optimized.name.split('.').pop() || 'jpg'
   const rand = Array.from(crypto.getRandomValues(new Uint8Array(8)))
     .map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -279,6 +284,7 @@ export async function uploadCarImage(file: File): Promise<string> {
 export async function uploadSiteImage(file: File, opts: { maxDim?: number } = {}): Promise<string> {
   const client = adb()
   const optimized = await compressImage(file, { maxDim: opts.maxDim ?? 1920, quality: 0.85 })
+  if (r2Enabled) return uploadToR2(optimized, 'site')
   const ext = optimized.name.split('.').pop() || 'jpg'
   const rand = Array.from(crypto.getRandomValues(new Uint8Array(8)))
     .map((b) => b.toString(16).padStart(2, '0')).join('')

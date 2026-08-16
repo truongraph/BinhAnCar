@@ -334,13 +334,21 @@ export function CarDetailView({
 
   const [activeSlide, setActiveSlide] = useState(0)
   const [heroIdx, setHeroIdx] = useState(0) // ảnh lớn đang xem ở dải desktop
+  /* Kéo ảnh xuống để đóng (kiểu app xem ảnh): dragY là quãng đã kéo. */
+  const [dragY, setDragY] = useState(0)
+  /* dy nằm trong ref chứ không chỉ ở state: vuốt nhanh thì mấy sự kiện chạm rơi
+     vào cùng một lượt cập nhật của React, lúc thả tay đọc state vẫn thấy 0 và
+     ảnh không đóng. Ref thì luôn là số mới nhất. */
+  const dragRef = useRef<{ x: number; y: number; dy: number; axis: '' | 'x' | 'y' } | null>(null)
   const goto = (i: number) => {
     setLightbox(i)
     setZoom(1)
+    setDragY(0)
   }
   const closeLightbox = () => {
     setLightbox(null)
     setZoom(1)
+    setDragY(0)
   }
   const [shareOpen, setShareOpen] = useState(false)
 
@@ -592,7 +600,7 @@ export function CarDetailView({
                     type="button"
                     onClick={() => stepHero(-1)}
                     aria-label="Ảnh trước"
-                    className="text-foreground absolute left-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 opacity-0 shadow-lg backdrop-blur transition hover:bg-white group-hover:opacity-100"
+                    className="text-foreground absolute left-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 opacity-0 shadow-lg backdrop-blur transition hover:bg-white group-hover:opacity-100 lg:grid"
                   >
                     <ChevronLeft className="size-5" />
                   </button>
@@ -600,7 +608,7 @@ export function CarDetailView({
                     type="button"
                     onClick={() => stepHero(1)}
                     aria-label="Ảnh kế tiếp"
-                    className="text-foreground absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 opacity-0 shadow-lg backdrop-blur transition hover:bg-white group-hover:opacity-100"
+                    className="text-foreground absolute right-3 top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 opacity-0 shadow-lg backdrop-blur transition hover:bg-white group-hover:opacity-100 lg:grid"
                   >
                     <ChevronRight className="size-5" />
                   </button>
@@ -1064,6 +1072,12 @@ export function CarDetailView({
         <div
           className="animate-in fade-in pointer-events-auto fixed inset-0 z-[100] flex flex-col bg-black duration-200"
           onClick={closeLightbox}
+          style={{
+            // Đang kéo thì cả lớp phủ đi theo tay và mờ dần.
+            transform: dragY ? `translateY(${dragY}px)` : undefined,
+            opacity: dragY ? Math.max(0.25, 1 - Math.abs(dragY) / 500) : undefined,
+            transition: dragRef.current ? 'none' : 'transform .25s ease-out, opacity .25s ease-out',
+          }}
         >
           <div className="flex items-center justify-between px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
             <span className="text-sm font-medium">
@@ -1112,10 +1126,36 @@ export function CarDetailView({
 
           <div className="relative flex-1 overflow-hidden">
             {/* Băng ảnh trượt ngang - đổi ảnh là dịch băng, không dựng lại thẻ nên không giật */}
+            {/* KHÔNG chặn sự kiện ở băng ảnh: bấm vào khoảng đen quanh ảnh là
+                đóng luôn, chỉ riêng tấm ảnh mới chặn. */}
             <div
-              onClick={(e) => e.stopPropagation()}
               className="flex h-full w-full transition-transform duration-500 ease-out"
               style={{ transform: `translateX(-${lightbox * 100}%)` }}
+              onTouchStart={(e) => {
+                if (zoom > 1) return
+                const t = e.touches[0]!
+                dragRef.current = { x: t.clientX, y: t.clientY, dy: 0, axis: '' }
+              }}
+              onTouchMove={(e) => {
+                const d = dragRef.current
+                if (!d) return
+                const t = e.touches[0]!
+                const dx = t.clientX - d.x
+                const dy = t.clientY - d.y
+                // Quyết định hướng một lần: nghiêng dọc mới coi là kéo để đóng.
+                if (!d.axis) {
+                  if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+                  d.axis = Math.abs(dy) > Math.abs(dx) ? 'y' : 'x'
+                }
+                if (d.axis === 'y') { d.dy = dy; setDragY(dy) }
+              }}
+              onTouchEnd={() => {
+                const d = dragRef.current
+                dragRef.current = null
+                // Kéo đủ xa (>110px) thì đóng, chưa đủ thì trả ảnh về chỗ cũ.
+                if (d?.axis === 'y' && Math.abs(d.dy) > 110) closeLightbox()
+                else setDragY(0)
+              }}
             >
               {images.map((img, i) => (
                 <div key={i} className="flex h-full w-full shrink-0 items-center justify-center px-4">
@@ -1124,6 +1164,7 @@ export function CarDetailView({
                     alt=""
                     loading={i === lightbox ? 'eager' : 'lazy'}
                     decoding="async"
+                    onClick={(e) => e.stopPropagation()}
                     style={{ transform: `scale(${i === lightbox ? zoom : 1})` }}
                     className="max-h-full max-w-full object-contain transition-transform duration-200"
                   />

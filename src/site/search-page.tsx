@@ -115,7 +115,7 @@ export function SearchPage() {
   const showLoader = isLoading || refetching || minLoading
   const { data: brands = [] } = useBrands()
   const { data: vehicleTypes = [] } = useVehicleTypes()
-  const { data: models = [], isLoading: modelsLoading } = useModels(get('brandId'))
+  const { data: models = [] } = useModels(get('brandId'))
   const { data: fuelOpts = [] } = useCatalogOptions('FUEL')
   const { data: transOpts = [] } = useCatalogOptions('TRANSMISSION')
   const { data: seatOpts = [] } = useCatalogOptions('SEATS')
@@ -190,13 +190,7 @@ export function SearchPage() {
     return () => io.disconnect()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
 
-  const fuelOptions = [{ value: '', label: 'Tất cả' }, ...fuelOpts.map((o) => ({ value: o.value, label: o.label }))]
-  const transmissionOptions = [
-    { value: '', label: 'Tất cả' },
-    ...transOpts.map((o) => ({ value: o.value, label: o.label })),
-  ]
   const activeSort = get('sort') || 'newest'
-  const activeSortLabel = SORT_OPTIONS.find((o) => o.value === activeSort)?.label ?? 'Mới nhất'
 
   const hasAnyFilter = Array.from(searchParams.keys()).some((k) => k !== 'page')
 
@@ -692,5 +686,3 @@ function RangeFilters({
     </div>
   )
 }
-
-

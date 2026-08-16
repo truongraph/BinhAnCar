@@ -63,6 +63,10 @@ export function useJsonLd(data: Record<string, unknown> | null) {
   const json = data ? JSON.stringify(data) : ''
   useEffect(() => {
     if (!json) return
+    /* Máy chủ (middleware.ts) đã chèn sẵn một khối JSON-LD cho bot đọc khi chưa
+       chạy JavaScript. Trang chạy rồi thì bỏ khối đó đi, dùng bản đầy đủ hơn ở
+       đây - để hai khối cùng loại nằm chung một trang là dữ liệu bị nhân đôi. */
+    document.head.querySelectorAll('script[type="application/ld+json"][data-ssr]').forEach((n) => n.remove())
     const el = document.createElement('script')
     el.type = 'application/ld+json'
     el.textContent = json
