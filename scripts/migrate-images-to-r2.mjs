@@ -153,17 +153,24 @@ const TARGETS = ['car_images', 'posts', 'brands', 'site_settings', 'inquiries']
 /** Cột nào không bao giờ chứa đường dẫn - khỏi mất công dò. */
 const SKIP_COLS = new Set(['id', 'created_at', 'updated_at', 'published_at', 'taken_at', 'sort_order', 'sort_no'])
 
+/* Bắt MỌI đường dẫn Supabase Storage rồi suy ra đường dẫn R2 tương ứng.
+   Cố ý KHÔNG dò theo danh sách ảnh còn trên Supabase: xoá ảnh gốc đi là danh
+   sách rỗng và chẳng đổi được gì (đúng cái bẫy đã dính). Đường dẫn có sẵn quy
+   luật rồi:
+     .../object/public/<bucket>/<thư mục>/<tệp>   →   <tên miền R2>/<thư mục>/<tệp>
+   (lúc chép lên R2 mình bỏ tên bucket, giữ nguyên phần còn lại). */
+const SUP_PREFIX = `${SB_URL}/storage/v1/object/public/`
+const SUP_RE = new RegExp(`${SUP_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^"'\\\\\\s)>]+)`, 'g')
+
 /** Thay mọi đường dẫn cũ bằng đường dẫn mới, kể cả khi nằm sâu trong JSON/HTML. */
-function swap(value, map) {
+function swap(value) {
   if (value == null) return { value, changed: false }
   const isObj = typeof value === 'object'
-  let text = isObj ? JSON.stringify(value) : String(value)
-  let changed = false
-  for (const [from, to] of map) {
-    if (text.includes(from)) { text = text.split(from).join(to); changed = true }
-  }
-  if (!changed) return { value, changed: false }
-  return { value: isObj ? JSON.parse(text) : text, changed: true }
+  const text = isObj ? JSON.stringify(value) : String(value)
+  if (!text.includes(SUP_PREFIX)) return { value, changed: false }
+  const next = text.replace(SUP_RE, (_m, p) => `${R2.publicUrl}/${p.split('/').slice(1).join('/')}`)
+  if (next === text) return { value, changed: false }
+  return { value: isObj ? JSON.parse(next) : next, changed: true }
 }
 
 async function main() {
@@ -224,7 +231,7 @@ async function main() {
         if (SKIP_COLS.has(col)) continue
         const v = row[col]
         if (v == null || (typeof v !== 'string' && typeof v !== 'object')) continue
-        const { value, changed } = swap(v, map)
+        const { value, changed } = swap(v)
         if (changed) { patch[col] = value; old[col] = v }
       }
       if (!Object.keys(patch).length) continue
