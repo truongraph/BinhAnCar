@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+/* Phông tự lưu trên máy chủ - xem scripts/fetch-fonts.mjs */
+@import './fonts.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -458,3 +460,13 @@ body::-webkit-scrollbar-thumb:hover {
     scrollbar-width: none;
   }
 }
+
+/* Hiệu ứng mờ dần + nhích lên cho banner trang chủ.
+   Cố ý viết bằng CSS thuần thay vì GSAP: banner là thứ đầu tiên người ta thấy,
+   không nên bắt nó chờ tải xong thư viện hoạt ảnh mới được vẽ. */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+.fade-up { animation: fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) { .fade-up { animation: none; } }

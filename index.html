@@ -15,15 +15,10 @@
   <link rel="icon" href="/favicon/favicon.ico" sizes="32x32" />
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
-  <!-- Google chỉ hiện logo cạnh kết quả tìm kiếm khi có icon từ 48×48 trở lên.
-       Trước đây chỉ khai 16 và 32 nên kết quả tìm kiếm hiện quả cầu xám mặc định. -->
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon/android-chrome-192x192.png" />
   <link rel="apple-touch-icon" href="/favicon/apple-touch-icon.png" />
-
-  <!-- Cài được lên màn hình chính như một ứng dụng -->
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <!-- iPhone/iPad: mở toàn màn hình, không có thanh địa chỉ của Safari -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Bình An Car" />
@@ -36,19 +31,11 @@
 
   <meta name="description"
     content="Bình An Car cung cấp dịch vụ cho thuê xe tự lái, xe có tài, xe hoa - xe cưới và ký gửi ô tô tại TP.HCM. Đa dạng dòng xe, thủ tục nhanh gọn, giá minh bạch và hỗ trợ tận tâm." />
-
   <meta name="author" content="Bình An Car" />
-  <!-- LƯU Ý: Google đã BỎ đọc thẻ keywords từ 2009 (Bing cũng vậy), nên thẻ này
-       KHÔNG giúp lên hạng. Giữ lại vì một số công cụ chấm điểm SEO trong nước
-       vẫn dò tìm nó. Từ khoá thật sự có tác dụng nằm ở <title>, <h1> và nội dung. -->
   <meta name="keywords"
     content="thuê xe tự lái, cho thuê xe tự lái tphcm, thuê xe tự lái giá rẻ, thuê xe có tài, thuê xe hoa xe cưới, thuê xe 4 chỗ, thuê xe 7 chỗ, thuê xe sang, ký gửi ô tô, Bình An Car" />
-  <!-- max-image-preview:large → Google được phép hiện ảnh LỚN cạnh kết quả tìm kiếm
-       (mặc định chỉ hiện ảnh nhỏ xíu); max-snippet:-1 → không giới hạn độ dài đoạn mô tả. -->
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-
   <link rel="canonical" href="%VITE_SITE_URL%/" />
-
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Bình An Car" />
@@ -82,11 +69,6 @@
 
   <meta name="twitter:image:alt" content="Bình An Car - Dịch vụ cho thuê xe tại TP.HCM" />
 
-  <!-- Nhận diện doanh nghiệp cho Google (tên - logo - địa bàn phục vụ).
-       Nằm thẳng trong HTML nên bot đọc được ngay, không phải chờ chạy JavaScript.
-       data-ssr: đây là bản DỰ PHÒNG. Trang nào tự khai dữ liệu riêng (trang chủ
-       khai kèm hotline/địa chỉ thật, trang xe khai Product + giá) thì khi chạy
-       xong sẽ gỡ khối này đi - tránh hai khối cùng mô tả một thứ. -->
   <script type="application/ld+json" data-ssr="1">
   {
     "@context": "https://schema.org",
@@ -102,11 +84,11 @@
     "address": { "@type": "PostalAddress", "addressLocality": "Thành phố Hồ Chí Minh", "addressCountry": "VN" }
   }
   </script>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
-    rel="stylesheet" />
+  <!-- Phông tự lưu trên máy chủ: nạp sớm hai bảng chữ thật sự dùng (Việt + Latin).
+       Trước đây gọi sang fonts.googleapis.com, thẻ đó CHẶN việc vẽ trang - đo trên
+       4G có lần mất 7,8 giây chỉ riêng bước phân giải tên miền và tải CSS. -->
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/manrope-vietnamese-89cd8db6.woff2" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/manrope-latin-b4295101.woff2" />
 </head>
 
 <body>

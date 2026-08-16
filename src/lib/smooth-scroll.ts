@@ -1,10 +1,11 @@
-import Lenis from 'lenis'
+import type Lenis from 'lenis'
 
 // Cuộn mượt "trượt từ từ" (Lenis) - dùng chung toàn website.
 // Các vùng cuộn riêng (popup, bottom-sheet, dropdown, chatbot) gắn [data-lenis-prevent]
 // để cuộn NATIVE bên trong, không bị Lenis chiếm.
 
 let lenis: Lenis | null = null
+let starting = false
 let rafId = 0
 let mq: MediaQueryList | null = null
 let onMqChange: (() => void) | null = null
@@ -18,9 +19,15 @@ let onMqChange: (() => void) | null = null
  */
 const TOUCH_QUERY = '(pointer: coarse), (max-width: 1023px)'
 
-function start(): Lenis | null {
-  if (lenis) return lenis
-  lenis = new Lenis({
+/* Lenis nạp KHI CẦN - chỉ máy tính mới dùng cuộn mượt, mà thư viện lại nằm
+   trong gói mã chính nên điện thoại cũng phải tải dù không dùng tới. */
+function start(): void {
+  if (lenis || starting) return
+  starting = true
+  void import('lenis').then(({ default: LenisCtor }) => {
+    starting = false
+    if (!shouldRun()) return
+    lenis = new LenisCtor({
     duration: 1.1,
     easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
     smoothWheel: true, // mượt khi lăn chuột (desktop)
@@ -31,14 +38,21 @@ function start(): Lenis | null {
     prevent: (node) =>
       node instanceof Element &&
       !!node.closest('[data-lenis-prevent],[role="dialog"],[data-radix-popper-content-wrapper],[data-sonner-toaster]'),
-  })
+    })
 
-  const raf = (time: number) => {
-    lenis?.raf(time)
+    const raf = (time: number) => {
+      lenis?.raf(time)
+      rafId = requestAnimationFrame(raf)
+    }
     rafId = requestAnimationFrame(raf)
-  }
-  rafId = requestAnimationFrame(raf)
-  return lenis
+  }).catch(() => { starting = false })
+}
+
+/** Có nên bật cuộn mượt không: không phải máy cảm ứng và không tắt chuyển động. */
+function shouldRun(): boolean {
+  if (typeof window === 'undefined') return false
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  return !window.matchMedia(TOUCH_QUERY).matches
 }
 
 function stop() {
@@ -61,7 +75,8 @@ export function initSmoothScroll(): Lenis | null {
   }
 
   if (mq.matches) return null
-  return start()
+  start()
+  return null
 }
 
 /** Instance Lenis đang chạy (null nếu người dùng tắt hiệu ứng chuyển động) - dùng để đồng bộ ScrollTrigger. */

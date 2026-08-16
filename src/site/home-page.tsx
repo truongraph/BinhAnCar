@@ -12,7 +12,7 @@ import { BrandMarquee } from '@/site/brand-marquee'
 import { ArrowButton, FeatureImage, SectionShell } from '@/site/parts'
 import { Reveal, RevealGroup } from '@/components/motion'
 import { FadeImg } from '@/components/fade-img'
-import { gsap, prefersReducedMotion } from '@/lib/gsap'
+import { prefersReducedMotion } from '@/lib/gsap'
 import { cn } from '@/lib/utils'
 
 export function HomePage() {
@@ -118,13 +118,14 @@ function Hero() {
     return () => clearInterval(t)
   }, [total, paused])
 
+  /* Banner mờ dần vào bằng CSS thuần (xem lớp .fade-up trong index.css).
+     Trước đây dùng GSAP, nghĩa là phải tải xong thư viện hoạt ảnh 33KB rồi mới
+     vẽ được banner - thứ nằm ngay đầu trang và là ảnh lớn nhất. */
   useLayoutEffect(() => {
     const el = wrapRef.current
     if (!el || prefersReducedMotion()) return
-    const ctx = gsap.context(() => {
-      gsap.from(el, { opacity: 0, y: 14, duration: 0.8 })
-    })
-    return () => ctx.revert()
+    el.classList.add('fade-up')
+    return () => el.classList.remove('fade-up')
   }, [])
 
   const go = (next: number) => setI((next + total) % total)

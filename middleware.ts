@@ -62,6 +62,10 @@ async function sb(path: string) {
 
 type Meta = {
   title: string
+  /** Tiêu đề riêng cho thẻ chia sẻ (Facebook/Zalo). Bỏ trống thì dùng `title`.
+   *  Hai nơi cần hai cách viết khác nhau: Google cần từ khoá ("Thuê xe … tự lái"),
+   *  còn khung chia sẻ thì gọn và bắt mắt hơn ("Tên xe · Giá"). */
+  ogTitle?: string
   desc: string
   image: string
   type: string
@@ -124,6 +128,7 @@ const PAGES: Record<string, { title: string; desc: string }> = {
 async function carMeta(id: string): Promise<Meta | null> {
   const row = (await sb(
     `cars?id=eq.${encodeURIComponent(id)}&select=name,year,seats,daily_price,price_note,transmission,fuel,` +
+    `discount,discount_type,` +
     `brand:brands(name),model:car_models(name),vehicleType:vehicle_types(name),images:car_images(url,is_cover,sort_no)`,
   )) as any
   if (!row) return null
@@ -132,12 +137,23 @@ async function carMeta(id: string): Promise<Meta | null> {
   const TRANS: Record<string, string> = { AUTOMATIC: 'Số tự động', MANUAL: 'Số sàn' }
   const FUEL: Record<string, string> = { GASOLINE: 'Xăng', DIESEL: 'Dầu', ELECTRIC: 'Điện', HYBRID: 'Hybrid' }
 
-  // Dòng mô tả: giá trước (khách quan tâm nhất), rồi tới thông số.
+  /* GIÁ - thứ người xem tìm đầu tiên khi thấy link chia sẻ, nên đưa lên TIÊU ĐỀ
+     chứ không giấu trong phần mô tả. Xe đang giảm giá thì lấy giá sau giảm,
+     đúng con số hiện trên website. */
+  const base = row.daily_price != null ? Number(row.daily_price) : null
+  const disc = Number(row.discount) || 0
+  const final = base == null || !disc || !row.discount_type
+    ? base
+    : row.discount_type === 'PERCENT'
+      ? Math.max(0, Math.round(base * (1 - disc / 100)))
+      : Math.max(0, base - disc)
+
   const price = row.price_note
-    ? String(row.price_note)
-    : row.daily_price
-      ? `${money(Number(row.daily_price))}/ngày`
+    ? String(row.price_note).trim()
+    : final != null && final > 0
+      ? `${money(final)}/ngày`
       : 'Giá liên hệ'
+
   const typeName = String(row.vehicleType?.name ?? '')
   const specs = [
     typeName,
@@ -152,10 +168,21 @@ async function carMeta(id: string): Promise<Meta | null> {
     .slice()
     .sort((a, b) => (b.is_cover ? 1 : 0) - (a.is_cover ? 1 : 0) || (a.sort_no ?? 0) - (b.sort_no ?? 0))
 
-  const title = trim(`Thuê xe ${name} tự lái - ${SITE_NAME}`, 95)
-  const desc = trim(`Thuê ${name} ${price}. ${specs}. Giao xe tận nơi, thủ tục nhanh gọn.`)
+  /* Bố cục thẻ chia sẻ:
+       Tiêu đề : Toyota Alphard 2025 · 1.400.000đ/ngày
+       Mô tả   : Thuê xe tự lái tại TP.HCM · MPV 7 chỗ · Số tự động · Xăng.
+                 Giao xe tận nơi, thủ tục 15 phút, hợp đồng minh bạch.
+     Tên xe và giá đứng riêng ở tiêu đề nên đọc lướt là nắm ngay; câu cũ nhét cả
+     "Thuê … Giá liên hệ." vào một dòng, đọc lủng củng và giá bị chìm. */
+  const title = trim(`Thuê xe ${name} tự lái - ${price} | ${SITE_NAME}`, 95)
+  const ogTitle = trim(`${name} · ${price}`, 90)
+  const desc = trim(
+    `Thuê xe tự lái tại TP.HCM${specs ? ` · ${specs}` : ''}. ` +
+    `Giao xe tận nơi, thủ tục nhanh gọn, hợp đồng minh bạch. Đặt xe ngay tại ${SITE_NAME}.`,
+  )
   return {
     title,
+    ogTitle,
     desc,
     image: imgs[0]?.url ?? '',
     type: 'product',
@@ -335,11 +362,11 @@ ${meta.robots ? `<meta name="robots" content="${esc(meta.robots)}" />` : ''}
 <meta property="og:locale" content="vi_VN" />
 <meta property="og:type" content="${meta.type}" />
 <meta property="og:url" content="${esc(url)}" />
-<meta property="og:title" content="${esc(meta.title)}" />
+<meta property="og:title" content="${esc(meta.ogTitle ?? meta.title)}" />
 <meta property="og:description" content="${esc(meta.desc)}" />
 ${meta.image ? `<meta property="og:image" content="${esc(meta.image)}" />` : ''}
 <meta name="twitter:card" content="${meta.image ? 'summary_large_image' : 'summary'}" />
-<meta name="twitter:title" content="${esc(meta.title)}" />
+<meta name="twitter:title" content="${esc(meta.ogTitle ?? meta.title)}" />
 <meta name="twitter:description" content="${esc(meta.desc)}" />
 ${meta.image ? `<meta name="twitter:image" content="${esc(meta.image)}" />` : ''}
 ${meta.jsonLd ? `<script type="application/ld+json" data-ssr="1">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>` : ''}

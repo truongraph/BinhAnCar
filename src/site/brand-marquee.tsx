@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useSiteBrands } from '@/features/catalog/hooks/use-catalog'
 import { Reveal } from '@/components/motion'
-import { gsap, prefersReducedMotion } from '@/lib/gsap'
+import { loadGsap, prefersReducedMotion } from '@/lib/gsap'
 import { cn } from '@/lib/utils'
 
 /** Số ô tối thiểu cho một "nửa" băng chạy - ít hãng quá thì lặp thêm để luôn kín bề ngang. */
@@ -25,7 +25,8 @@ export function BrandMarquee({ className, compact }: { className?: string; compa
   const { data: brands = [] } = useSiteBrands()
   const active = brands.filter((b) => (b.carCount ?? 0) > 0)
   const trackRef = useRef<HTMLDivElement>(null)
-  const tweenRef = useRef<gsap.core.Tween | null>(null)
+  const tweenRef = useRef<{ timeScale: (v?: number) => unknown } | null>(null)
+  const gsapRef = useRef<Awaited<ReturnType<typeof loadGsap>> | null>(null)
 
   // Lặp danh sách cho đủ ô, rồi nhân đôi thành 2 nửa giống nhau.
   const base = active.length
@@ -35,20 +36,29 @@ export function BrandMarquee({ className, compact }: { className?: string; compa
   useLayoutEffect(() => {
     const track = trackRef.current
     if (!track || !base.length || prefersReducedMotion()) return
-    const ctx = gsap.context(() => {
-      tweenRef.current = gsap.to(track, {
-        xPercent: -50,
-        duration: base.length * SEC_PER_CELL,
-        ease: 'none',
-        repeat: -1,
+    /* Dải logo chỉ là trang trí nên nạp GSAP muộn - đứng yên vài trăm mili
+       giây rồi mới chạy, đổi lại trang hiện ra sớm hơn hẳn. */
+    let ctx: { revert: () => void } | null = null
+    let alive = true
+    loadGsap().then((gsap) => {
+      if (!alive) return
+      gsapRef.current = gsap
+      ctx = gsap.context(() => {
+        tweenRef.current = gsap.to(track, {
+          xPercent: -50,
+          duration: base.length * SEC_PER_CELL,
+          ease: 'none',
+          repeat: -1,
+        })
       })
-    })
-    return () => { ctx.revert(); tweenRef.current = null }
+    }).catch(() => {})
+    return () => { alive = false; ctx?.revert(); tweenRef.current = null }
   }, [base.length])
 
   const setSpeed = (v: number) => {
     const tw = tweenRef.current
-    if (tw) gsap.to(tw, { timeScale: v, duration: 0.45, ease: 'power2.out', overwrite: true })
+    const gsap = gsapRef.current
+    if (tw && gsap) gsap.to(tw, { timeScale: v, duration: 0.45, ease: 'power2.out', overwrite: true })
   }
 
   if (active.length === 0) return null
