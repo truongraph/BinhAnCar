@@ -123,14 +123,14 @@ async function copyToR2(bucket, path) {
 }
 
 /* ---------------- 3. Đổi link trong cơ sở dữ liệu ---------------- */
-/** Bảng nào, cột nào có thể chứa đường dẫn ảnh. */
-const TARGETS = [
-  { table: 'car_images', cols: ['url'] },
-  { table: 'posts', cols: ['cover_url', 'content', 'blocks', 'seo_description'] },
-  { table: 'brands', cols: ['logo'] },
-  { table: 'site_settings', cols: ['data'] },
-  { table: 'inquiries', cols: ['avatar_url'] },
-]
+/* Bảng nào có thể chứa đường dẫn ảnh. CỐ Ý lấy `select=*` chứ không liệt kê tên
+   cột: mỗi bản cài đặt có thể thiếu vài cột (vd `blocks` chỉ có sau khi chạy
+   migrate-post-blocks.sql), mà chỉ cần một cột không tồn tại là PostgREST trả
+   lỗi và bỏ qua NGUYÊN bảng đó - ảnh trong bài viết sẽ không được đổi link. */
+const TARGETS = ['car_images', 'posts', 'brands', 'site_settings', 'inquiries']
+
+/** Cột nào không bao giờ chứa đường dẫn - khỏi mất công dò. */
+const SKIP_COLS = new Set(['id', 'created_at', 'updated_at', 'published_at', 'taken_at', 'sort_order', 'sort_no'])
 
 /** Thay mọi đường dẫn cũ bằng đường dẫn mới, kể cả khi nằm sâu trong JSON/HTML. */
 function swap(value, map) {
@@ -187,29 +187,50 @@ async function main() {
   // Đổi link
   const backup = []
   let touched = 0
-  for (const t of TARGETS) {
+  for (const table of TARGETS) {
     let rows
     try {
-      rows = await sb(`/rest/v1/${t.table}?select=id,${t.cols.join(',')}`)
-    } catch {
-      console.warn(`  (bỏ qua bảng ${t.table} - không đọc được)`)
+      rows = await sb(`/rest/v1/${table}?select=*`)
+    } catch (e) {
+      console.warn(`  (bỏ qua bảng ${table}: ${e.message.slice(0, 120)})`)
       continue
     }
+    let n = 0
     for (const row of rows ?? []) {
       const patch = {}
       const old = {}
-      for (const col of t.cols) {
-        if (!(col in row)) continue
-        const { value, changed } = swap(row[col], map)
-        if (changed) { patch[col] = value; old[col] = row[col] }
+      for (const col of Object.keys(row)) {
+        if (SKIP_COLS.has(col)) continue
+        const v = row[col]
+        if (v == null || (typeof v !== 'string' && typeof v !== 'object')) continue
+        const { value, changed } = swap(v, map)
+        if (changed) { patch[col] = value; old[col] = v }
       }
       if (!Object.keys(patch).length) continue
-      touched++
-      backup.push({ table: t.table, id: row.id, old })
+      n++
+      backup.push({ table, id: row.id, old })
       if (APPLY) {
-        await sb(`/rest/v1/${t.table}?id=eq.${row.id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+        await sb(`/rest/v1/${table}?id=eq.${row.id}`, { method: 'PATCH', body: JSON.stringify(patch) })
       }
     }
+    if (n) console.log(`  ${table}: ${n} bản ghi`)
+    touched += n
+  }
+
+  /* Soát lại lần cuối: còn bản ghi nào giữ đường dẫn Supabase không. Chạy xong
+     mà con số này khác 0 nghĩa là còn ảnh chưa chuyển hoặc bảng nào đó đọc lỗi. */
+  if (APPLY) {
+    const prefix = `${SB_URL}/storage/v1/object/public/`
+    let left = 0
+    for (const table of TARGETS) {
+      try {
+        const rows = await sb(`/rest/v1/${table}?select=*`)
+        for (const row of rows ?? []) if (JSON.stringify(row).includes(prefix)) left++
+      } catch { /* bảng đọc lỗi đã cảnh báo ở trên */ }
+    }
+    console.log(left === 0
+      ? 'Soát lại: không còn bản ghi nào trỏ về Supabase Storage.'
+      : `Soát lại: CÒN ${left} bản ghi trỏ về Supabase Storage - chạy lại script để xử lý nốt.`)
   }
 
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
