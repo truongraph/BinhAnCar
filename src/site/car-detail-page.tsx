@@ -86,7 +86,7 @@ export function CarDetailPage() {
     // Điện thoại: nền trắng, nội dung tràn sát mép. Máy tính giữ nền xám + thẻ.
     <div
       className={cn(
-        'min-h-screen bg-white lg:bg-[#F8FAFC]',
+        'min-h-[100svh] bg-white lg:bg-[#F8FAFC]',
         animating && 'will-change-transform',
         (phase === 'open' || phase === 'closing') &&
           'transition-transform duration-300 ease-out',

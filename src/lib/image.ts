@@ -30,7 +30,11 @@ function canEncodeWebp(): boolean {
  * trình duyệt không hỗ trợ thì xuất PNG. Chỉ ảnh chụp (JPEG…) mới nén sang JPEG.
  */
 export async function compressImage(file: File, opts: Opts = {}): Promise<File> {
-  const { maxDim = 1600, quality = 0.82, skipUnder = 300_000 } = opts
+  /* Ảnh xe chụp bằng điện thoại đời mới rất nặng. Mốc cũ (1600px, chất lượng
+     0.82, giữ nguyên nếu dưới 300KB) cho ra trung bình ~390KB/ảnh - một trang
+     kho xe 20 thẻ là gần 8MB, mở bằng 4G thì chờ dài cổ.
+     1400px vẫn thừa nét cho cả xem ảnh toàn màn hình trên máy tính. */
+  const { maxDim = 1400, quality = 0.8, skipUnder = 120_000 } = opts
   // Không xử lý SVG/GIF (mất vector/animation) hoặc file không phải ảnh.
   if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') return file
 
@@ -64,9 +68,15 @@ export async function compressImage(file: File, opts: Opts = {}): Promise<File> 
     ctx.drawImage(bitmap, 0, 0, width, height)
     bitmap.close?.()
 
-    const [mime, ext] = hasAlpha
-      ? (canEncodeWebp() ? ['image/webp', 'webp'] : ['image/png', 'png'])
-      : ['image/jpeg', 'jpg']
+    /* Ưu tiên WebP cho MỌI ảnh, không riêng ảnh có nền trong suốt: cùng độ nét,
+       WebP nhẹ hơn JPEG chừng 30%. Trình duyệt nào không mã hoá được WebP mới
+       lùi về PNG (ảnh trong suốt) hoặc JPEG (ảnh chụp). */
+    const webp = canEncodeWebp()
+    const [mime, ext] = webp
+      ? ['image/webp', 'webp']
+      : hasAlpha
+        ? ['image/png', 'png']
+        : ['image/jpeg', 'jpg']
 
     const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, mime, quality))
     // Nén không hiệu quả (to hơn bản gốc) → giữ file gốc.

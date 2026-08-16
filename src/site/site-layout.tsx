@@ -502,7 +502,7 @@ export function SiteLayout() {
     /* Chừa đúng chiều cao THẬT của thanh menu đáy (đã gồm vùng an toàn của máy)
        chứ không đoán bằng số cứng - nếu không, nội dung cuối trang khi thì bị
        thanh menu che, khi thì thừa ra một khoảng trống. */
-    <div className="flex min-h-screen flex-col pb-[var(--mnav,4.25rem)] md:pb-0">
+    <div className="flex min-h-[100svh] flex-col pb-[var(--mnav,4.25rem)] md:pb-0">
       <SiteHeader />
       {/* Điện thoại dùng thanh riêng gọn hơn; menu chung chỉ còn ở máy tính. */}
       <MobileTopBar />

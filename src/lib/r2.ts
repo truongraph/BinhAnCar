@@ -67,7 +67,13 @@ export async function uploadToR2(file: File, folder: string): Promise<string> {
 
   const put = await fetch(uploadUrl, {
     method: 'PUT',
-    headers: { 'content-type': file.type || 'application/octet-stream' },
+    headers: {
+      'content-type': file.type || 'application/octet-stream',
+      /* Không gắn Cache-Control thì Cloudflare KHÔNG lưu đệm ở biên (mỗi lượt
+         xem đều phải chạy về tận kho R2 - trên mạng di động là chậm thấy rõ).
+         Tên tệp sinh ngẫu nhiên, sửa ảnh là tên khác nên đặt hạn dài thoải mái. */
+      'cache-control': 'public, max-age=31536000, immutable',
+    },
     body: file,
   })
   if (!put.ok) {

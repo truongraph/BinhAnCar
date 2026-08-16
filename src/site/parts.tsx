@@ -315,7 +315,7 @@ export function PageBg({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const tinted = isRootMobilePage(pathname)
   return (
-    <div className="relative min-h-screen bg-[#F8FAFC]">
+    <div className="relative min-h-[100svh] bg-[#F8FAFC]">
       {tinted && (
         <div aria-hidden className={cn('pointer-events-none absolute inset-x-0 top-0 h-40 lg:hidden', NAVY_FADE)} />
       )}
