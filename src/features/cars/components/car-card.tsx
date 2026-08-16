@@ -234,7 +234,11 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
                   <FadeImg
                     src={src}
                     alt={`${car.brand} ${car.model}`}
-                    priority={i === 0}
+                    /* CỐ Ý không đánh dấu ưu tiên cho ảnh đầu của mỗi thẻ.
+                       Trang chủ có 4 dải xe × 8 thẻ, phần lớn nằm ngoài màn hình
+                       (dải kéo ngang) - để ưu tiên là trình duyệt tải hết ngay
+                       lúc mở trang: đo được 56 ảnh ~11MB, FCP 8,5 giây trên 4G.
+                       Để tải lười thì ảnh chỉ tải khi cuộn tới. */
                     className="h-full w-full object-cover"
                   />
                 </div>
