@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { useBrands } from '@/features/catalog/hooks/use-catalog'
+import { useSiteBrands } from '@/features/catalog/hooks/use-catalog'
 import { Reveal } from '@/components/motion'
 import { gsap, prefersReducedMotion } from '@/lib/gsap'
 import { cn } from '@/lib/utils'
@@ -22,7 +22,7 @@ const HOVER_SPEED = 0.25
  * như cách đổi `animation-duration` của CSS).
  */
 export function BrandMarquee({ className, compact }: { className?: string; compact?: boolean }) {
-  const { data: brands = [] } = useBrands()
+  const { data: brands = [] } = useSiteBrands()
   const active = brands.filter((b) => (b.carCount ?? 0) > 0)
   const trackRef = useRef<HTMLDivElement>(null)
   const tweenRef = useRef<gsap.core.Tween | null>(null)

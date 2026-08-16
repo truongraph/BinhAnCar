@@ -7,7 +7,7 @@ import type { CarListItem } from '@/features/cars/types'
 import { fetchPublishedPosts, type Post } from '@/features/content/api'
 import { useSettings } from '@/store/settings'
 import { usePageMeta, useJsonLd } from '@/hooks/use-page-meta'
-import { useVehicleTypes } from '@/features/catalog/hooks/use-catalog'
+import { useSiteVehicleTypes } from '@/features/catalog/hooks/use-catalog'
 import { BrandMarquee } from '@/site/brand-marquee'
 import { ArrowButton, FeatureImage, SectionShell } from '@/site/parts'
 import { Reveal, RevealGroup } from '@/components/motion'
@@ -602,7 +602,7 @@ function CarBlock({
  * Dùng chung: khối MPV lấy đúng loại này, còn khối 7 chỗ thì loại nó ra.
  */
 function useMpvTypeId(): string {
-  const { data: types = [] } = useVehicleTypes()
+  const { data: types = [] } = useSiteVehicleTypes()
   const plain = (v?: string | null) => (v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const byName = (list: typeof types) =>
     list.find((t) => plain(t.name).includes('mpv') && plain(t.name).includes('gam thap'))

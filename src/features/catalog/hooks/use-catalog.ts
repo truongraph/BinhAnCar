@@ -8,6 +8,7 @@ import {
   fetchCars,
 } from '@/lib/backend'
 import type { Brand, VehicleType, CarModel, CatalogOption, CatalogGroup } from '../api/catalog.api'
+import { loadAllCars } from '@/features/cars/data'
 
 /* ---- đếm số xe theo brand/model/type (gồm cả xe ẩn) ---- */
 function useCounts() {
@@ -25,6 +26,68 @@ function useCounts() {
       }
       return { brand, model, type }
     },
+  })
+}
+
+/* ============================================================
+   BẢN NHẸ DÀNH CHO WEBSITE
+   Bản dùng cho admin ở trên tốn kém một cách không cần thiết với trang khách:
+     • useCounts   → tải LẠI toàn bộ danh sách xe lần thứ hai chỉ để đếm
+     • useBrands   → kèm theo 286 dòng car_models chỉ để đếm số dòng xe mỗi hãng
+   Đo trên 4G thấy đuôi tải kéo tới ~7,8 giây vì mấy truy vấn này xếp hàng nhau.
+
+   Bản dưới đây đếm từ CHÍNH danh sách xe mà trang khách đã tải (loadAllCars có
+   sẵn bộ đệm dùng chung) nên KHÔNG phát sinh thêm một lượt gọi mạng nào.
+   ============================================================ */
+function useSiteCounts() {
+  return useQuery({
+    queryKey: ['site-counts'],
+    queryFn: async () => {
+      const cars = await loadAllCars()
+      const brand: Record<string, number> = {}
+      const type: Record<string, number> = {}
+      for (const c of cars) {
+        if (c.brand_id) brand[c.brand_id] = (brand[c.brand_id] ?? 0) + 1
+        if (c.vehicle_type_id) type[c.vehicle_type_id] = (type[c.vehicle_type_id] ?? 0) + 1
+      }
+      return { brand, type }
+    },
+    staleTime: 60_000,
+  })
+}
+
+/** Danh sách hãng xe cho website - có số xe, KHÔNG kèm danh sách dòng xe. */
+export function useSiteBrands() {
+  const counts = useSiteCounts()
+  return useQuery({
+    queryKey: ['site-brands', counts.data],
+    queryFn: async (): Promise<Brand[]> => {
+      const brands = await fetchBrands()
+      const c = counts.data ?? { brand: {} as Record<string, number> }
+      return brands.map((b) => ({
+        id: b.id, name: b.name, logo: b.logo ?? null, modelCount: 0, carCount: c.brand[b.id] ?? 0,
+      }))
+    },
+    enabled: counts.isSuccess || counts.isError,
+    staleTime: 60_000,
+  })
+}
+
+/** Danh sách loại xe cho website. */
+export function useSiteVehicleTypes() {
+  const counts = useSiteCounts()
+  return useQuery({
+    queryKey: ['site-vehicle-types', counts.data],
+    queryFn: async (): Promise<VehicleType[]> => {
+      const types = await fetchVehicleTypes()
+      const c = counts.data ?? { type: {} as Record<string, number> }
+      return types.map((t) => ({
+        id: t.id, name: t.name, slug: t.slug, seats: t.seats, description: t.description,
+        sortOrder: t.sort_order, carCount: c.type[t.id] ?? 0,
+      }))
+    },
+    enabled: counts.isSuccess || counts.isError,
+    staleTime: 60_000,
   })
 }
 

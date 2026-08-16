@@ -26,12 +26,13 @@ export function useBrands() {
     let alive = true
     ;(async () => {
       try {
-        const [brands, models, cnt] = await Promise.all([fetchBrands(), fetchModels(), counts()])
-        const modelCount: Record<string, number> = {}
-        for (const m of models) modelCount[m.brand_id] = (modelCount[m.brand_id] ?? 0) + 1
+        /* KHÔNG kéo về toàn bộ car_models nữa (286 dòng) - trước đây tải chỉ để
+           đếm số dòng xe mỗi hãng, mà website không hiển thị con số đó ở đâu cả.
+           Bỏ đi là bớt hẳn một truy vấn nặng trên đường tải trang. */
+        const [brands, cnt] = await Promise.all([fetchBrands(), counts()])
         const mapped: Brand[] = brands.map((b) => ({
           id: b.id, name: b.name, logo: b.logo ?? null,
-          modelCount: modelCount[b.id] ?? 0, carCount: cnt.brand[b.id] ?? 0,
+          modelCount: 0, carCount: cnt.brand[b.id] ?? 0,
         }))
         if (alive) setData(mapped)
       } catch { if (alive) setData([]) } finally { if (alive) setLoading(false) }
