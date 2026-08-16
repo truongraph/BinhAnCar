@@ -743,10 +743,25 @@ export function CarDetailView({
         >
           {/* Thẻ nhận diện xe: nơi giao xe, tên xe, thông số nhanh, nút chia sẻ */}
           <div className="border-border bg-card shadow-card max-lg:rounded-none max-lg:border-0 max-lg:p-0 max-lg:shadow-none rounded-2xl border p-5">
-            <h1 className="text-[1.45rem] font-extrabold leading-[1.2] sm:text-[1.6rem]">{carName}</h1>
+            <div className="flex items-start gap-3">
+              <h1 className="min-w-0 flex-1 text-[1.45rem] font-extrabold leading-[1.2] sm:text-[1.6rem]">{carName}</h1>
+              {/* MÁY TÍNH: nút chia sẻ + yêu thích nằm cạnh tên xe. Điện thoại đã
+                  có sẵn hai nút này đè trên ảnh nên ở đây ẩn đi cho khỏi trùng. */}
+              <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  aria-label="Chia sẻ xe này"
+                  title="Chia sẻ"
+                  className="border-border text-foreground/70 hover:border-primary/50 hover:text-primary grid size-9 place-items-center rounded-full border bg-white transition"
+                >
+                  <Share2 className="size-[18px]" />
+                </button>
+                <FavoriteButton carId={car.id} className="border-border static grid size-9 place-items-center rounded-full border bg-white" />
+              </div>
+            </div>
 
-            {/* Nơi giao xe. Điểm sao đã chuyển sang nằm cùng hàng "GIÁ THUÊ";
-                nút chia sẻ nằm trên ảnh (điện thoại) và trong bảng chia sẻ. */}
+            {/* Nơi giao xe. Điểm sao đã chuyển sang nằm cùng hàng "GIÁ THUÊ". */}
             {car.location && (
               <div className="text-muted-foreground mt-1 truncate text-sm">{car.location}</div>
             )}

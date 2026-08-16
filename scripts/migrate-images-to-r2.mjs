@@ -56,6 +56,27 @@ if (missing.length) {
   process.exit(1)
 }
 
+/* Khoá phải là khoá BÍ MẬT (service_role). Đưa nhầm khoá công khai vào thì
+   PostgREST KHÔNG báo lỗi - nó trả 204 nhưng RLS chặn nên sửa được 0 dòng, chạy
+   xong tưởng ngon mà thật ra không đổi gì. Chặn ngay từ đầu cho chắc. */
+const keyRole = (() => {
+  if (SB_KEY.startsWith('sb_secret_')) return 'secret'
+  if (SB_KEY.startsWith('sb_publishable_')) return 'publishable'
+  try {
+    return JSON.parse(Buffer.from(SB_KEY.split('.')[1], 'base64').toString()).role ?? 'không rõ'
+  } catch {
+    return 'không rõ'
+  }
+})()
+if (keyRole !== 'secret' && keyRole !== 'service_role') {
+  console.error(
+    `SUPABASE_SERVICE_ROLE_KEY đang là khoá "${keyRole}" - khoá này KHÔNG sửa được dữ liệu.\n` +
+    'Lấy đúng khoá tại: Supabase → Project Settings → API Keys → mục secret (sb_secret_...)\n' +
+    'hoặc mục Legacy API keys → service_role. Khoá này chỉ để trên máy bạn.',
+  )
+  process.exit(1)
+}
+
 /* ---------------- Ký AWS SigV4 cho R2 ---------------- */
 const HOST = `${R2.account}.r2.cloudflarestorage.com`
 const hmac = (k, d) => createHmac('sha256', k).update(d, 'utf8').digest()
@@ -210,7 +231,19 @@ async function main() {
       n++
       backup.push({ table, id: row.id, old })
       if (APPLY) {
-        await sb(`/rest/v1/${table}?id=eq.${row.id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+        /* return=representation để BIẾT CHẮC có dòng nào được sửa thật. Không có
+           header này, PostgREST trả 204 kể cả khi RLS chặn và sửa 0 dòng. */
+        const res = await sb(`/rest/v1/${table}?id=eq.${row.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(patch),
+          headers: { Prefer: 'return=representation' },
+        })
+        if (!Array.isArray(res) || res.length === 0) {
+          throw new Error(
+            `Sửa bảng "${table}" không ăn (0 dòng được cập nhật).\n` +
+            'Gần như chắc chắn do khoá không đủ quyền hoặc RLS chặn - kiểm tra lại SUPABASE_SERVICE_ROLE_KEY.',
+          )
+        }
       }
     }
     if (n) console.log(`  ${table}: ${n} bản ghi`)
