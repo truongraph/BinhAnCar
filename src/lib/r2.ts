@@ -11,17 +11,26 @@
    chỗ gọi sẽ tự quay về dùng Supabase Storage như cũ.
    ===================================================================== */
 
-import { supabase } from '@/lib/supabase'
+import { supabase, supabaseAdmin } from '@/lib/supabase'
 
 const PUBLIC_URL = (import.meta.env.VITE_R2_PUBLIC_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
 /** Đã bật kho ảnh R2 chưa. */
 export const r2Enabled = !!PUBLIC_URL
 
-/** Gọi /api/r2 kèm phiên đăng nhập của quản trị viên. */
+/**
+ * Gọi /api/r2 kèm phiên đăng nhập của quản trị viên.
+ *
+ * Dự án có HAI phiên tách biệt: `supabase` cho khách ngoài website và
+ * `supabaseAdmin` cho khu vực /admin (storageKey riêng, để đăng nhập hai tài
+ * khoản song song trên cùng trình duyệt mà không đá nhau). Người tải ảnh lên
+ * luôn là quản trị viên nên phải lấy phiên ở client ADMIN trước; hỏi nhầm phiên
+ * khách sẽ luôn trống và báo "hết hạn đăng nhập" dù vừa đăng nhập xong.
+ */
 async function call<T>(action: string, body: Record<string, unknown> = {}, query = ''): Promise<T> {
-  const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } }
-  const token = data.session?.access_token
+  const admin = (await supabaseAdmin?.auth.getSession())?.data.session ?? null
+  const guest = admin ? null : ((await supabase?.auth.getSession())?.data.session ?? null)
+  const token = (admin ?? guest)?.access_token
   if (!token) throw new Error('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.')
 
   const res = await fetch(`/api/r2?action=${action}${query}`, {
@@ -29,6 +38,14 @@ async function call<T>(action: string, body: Record<string, unknown> = {}, query
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   })
+
+  /* Máy chủ nhỏ /api/r2 chỉ chạy trên Vercel. Chạy `npm run dev` ở máy thì mọi
+     đường dẫn đều rơi về index.html, nên nhận được HTML chứ không phải JSON -
+     báo rõ ra thay vì ném lỗi "Unexpected token <" khó hiểu. */
+  if (!res.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('Không gọi được /api/r2. Chức năng này chỉ chạy trên bản đã deploy lên Vercel.')
+  }
+
   const json = (await res.json()) as T & { error?: string }
   if (!res.ok) throw new Error(json.error || `Kho ảnh trả về lỗi ${res.status}`)
   return json
