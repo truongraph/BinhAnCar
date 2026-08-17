@@ -153,7 +153,8 @@ const CAR_SELECT_LIGHT = `
   images:car_images(url,is_cover,sort_no)
 `
 
-function shapeCar(row: any): Car {
+/** Sắp ảnh (bìa lên đầu) + tính sẵn ảnh bìa. Dùng cho cả dữ liệu máy chủ nhúng sẵn. */
+export function shapeCar(row: any): Car {
   const images: CarImage[] = (row.images ?? []).slice().sort(
     (a: CarImage, b: CarImage) => (b.is_cover ? 1 : 0) - (a.is_cover ? 1 : 0) || a.sort_no - b.sort_no,
   )

@@ -1,7 +1,7 @@
 // Adapter: chuyển dữ liệu Supabase (Car của backend) → shape web gốc (CarListItem/CarDetail),
 // kèm bộ lọc/sắp xếp phía client cho trang tìm xe.
 import type { Car } from '@/types'
-import { fetchCars } from '@/lib/backend'
+import { fetchCar, fetchCars, shapeCar } from '@/lib/backend'
 import { normalizeVN } from '@/lib/format'
 import type { CarListItem, CarDetail, CarPrice } from './types'
 
@@ -79,6 +79,53 @@ export function loadAllCars(force = false, light = true): Promise<Car[]> {
   })
   if (light) cacheLight = { at: now, promise }
   else cacheFull = { at: now, promise }
+  return promise
+}
+
+/* -------- cache CHI TIẾT một xe --------
+   Trang chi tiết xe gọi useCar ở ba chỗ (thẻ tiêu đề, nội dung, đổi địa chỉ),
+   mỗi chỗ tự đi hỏi máy chủ một lần → đo được ĐÚNG MỘT truy vấn chạy 3 lần cho
+   một lượt xem. Gom về đây: lượt đầu đi hỏi, hai lượt sau dùng chung kết quả
+   đang chờ. TTL ngắn để bấm sang xe khác rồi quay lại vẫn thấy dữ liệu mới. */
+const carCache = new Map<string, { at: number; promise: Promise<Car | null> }>()
+const CAR_TTL = 15_000
+
+/**
+ * Chiếc xe mà MÁY CHỦ đã nhúng sẵn vào HTML (thẻ #__boot_car, xem middleware.ts).
+ * Mở thẳng một trang xe thì có ngay dữ liệu, khỏi phải chờ chạy mã rồi mới hỏi
+ * máy chủ - trang vẽ được từ khung hình đầu. Đọc MỘT LẦN rồi thôi: đi sang xe
+ * khác mà vẫn đọc thẻ cũ thì ra nhầm xe.
+ */
+let bootCarUsed = false
+function bootCar(): Car | null {
+  if (bootCarUsed || typeof document === 'undefined') return null
+  bootCarUsed = true
+  const el = document.getElementById('__boot_car')
+  if (!el?.textContent) return null
+  try {
+    // Dữ liệu thô từ máy chủ: phải sắp lại ảnh y như luồng thường mới dùng được.
+    return shapeCar(JSON.parse(el.textContent))
+  } catch {
+    return null
+  }
+}
+
+export function loadCar(id: string): Promise<Car | null> {
+  const now = Date.now()
+  const hit = carCache.get(id)
+  if (hit && now - hit.at < CAR_TTL) return hit.promise
+
+  const preloaded = bootCar()
+  if (preloaded?.id === id) {
+    const promise = Promise.resolve(preloaded)
+    carCache.set(id, { at: now, promise })
+    return promise
+  }
+  const promise = fetchCar(id).catch((e) => {
+    carCache.delete(id)
+    throw e
+  })
+  carCache.set(id, { at: now, promise })
   return promise
 }
 

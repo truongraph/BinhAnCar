@@ -101,6 +101,8 @@ type Meta = {
   robots?: string
   /** Ghi đè canonical (gộp mấy biến thể lọc về một trang chuẩn). */
   canonical?: string
+  /** Dữ liệu xe nhúng sẵn vào HTML để trình duyệt vẽ ngay (trang chi tiết xe). */
+  bootCar?: unknown
 }
 
 /**
@@ -262,10 +264,12 @@ const PAGES: Record<string, { title: string; desc: string }> = {
 /** Thẻ cho một chiếc xe: tên đầy đủ + thông số chính + giá thuê. */
 async function carMeta(param: string, origin: string): Promise<Meta | null> {
   const id = carIdFromParam(param)
+  /* Lấy ĐỦ cột (giống hệt truy vấn của website) chứ không chỉ mấy cột cần cho
+     thẻ mô tả: cùng một lượt hỏi này còn được nhúng thẳng vào HTML để trình
+     duyệt vẽ trang ngay, khỏi phải chạy mã rồi mới đi hỏi lại lần nữa. */
   const row = (await sb(
-    `cars?id=eq.${encodeURIComponent(id)}&select=name,year,seats,daily_price,price_note,transmission,fuel,` +
-    `discount,discount_type,rating_avg,rating_count,` +
-    `brand:brands(name),model:car_models(name),vehicleType:vehicle_types(name),images:car_images(url,is_cover,sort_no)`,
+    `cars?id=eq.${encodeURIComponent(id)}` +
+    `&select=*,brand:brands(*),model:car_models(*),vehicleType:vehicle_types(*),images:car_images(*)`,
   )) as any
   if (!row) return null
 
@@ -328,6 +332,7 @@ async function carMeta(param: string, origin: string): Promise<Meta | null> {
     image: imgs[0]?.url ?? '',
     type: 'product',
     canonical: `${origin}${path}`,
+    bootCar: row,
     // Product + giá thuê: Google có thể hiện thẳng giá ngay trên kết quả tìm kiếm.
     jsonLd: {
       '@context': 'https://schema.org',
@@ -622,14 +627,22 @@ ${img ? `<meta name="twitter:image" content="${esc(img)}" />` : ''}
 ${jsonLd ? `<script type="application/ld+json" data-ssr="1">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 ${boot?.hero ? `<link rel="preload" as="image" href="${esc(boot.hero)}" fetchpriority="high" />` : ''}
 `
+  /* Dữ liệu chiếc xe đang xem: nhúng thẳng vào HTML nên trình duyệt vẽ được
+     trang ngay, không phải chạy mã rồi mới đi hỏi máy chủ lần nữa. Máy chủ vốn
+     đã lấy hàng này để dựng thẻ mô tả, nên KHÔNG tốn thêm lượt hỏi nào. */
+  const carTag = meta.bootCar
+    ? `<script id="__boot_car" type="application/json">${JSON.stringify(meta.bootCar).replace(/</g, '\\u003c')}</script>`
+    : ''
+
   const withHead = cleaned.replace(/<head>/i, `<head>${tags}`)
-  if (!boot) return withHead
+  if (!boot) return carTag ? withHead.replace(/<\/body>/i, `${carTag}</body>`) : withHead
   /* Đặt CUỐI body: dữ liệu này không cần cho việc vẽ khung hình đầu, để trên
      <head> chỉ tổ làm trình duyệt phải đọc hết mới xuống được phần thân. */
   return withHead.replace(
     /<\/body>/i,
     `<script id="__boot" type="application/json">${boot.json}</script>` +
       (boot.services ? `<script id="__boot_services" type="application/json">${boot.services}</script>` : '') +
+      carTag +
       '</body>',
   )
 }

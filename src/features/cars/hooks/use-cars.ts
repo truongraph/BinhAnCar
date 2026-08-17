@@ -1,15 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
-import { fetchCar, fetchCarBusy, fetchBusyCarIds } from '@/lib/backend'
-import { loadAllCars, filterCars, mapListItem, mapDetail, type SearchQuery } from '@/features/cars/data'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { fetchCarBusy, fetchBusyCarIds } from '@/lib/backend'
+import { loadAllCars, loadCar, filterCars, mapListItem, mapDetail, type SearchQuery } from '@/features/cars/data'
 import type { CarListItem, CarDetail, CarReview } from '@/features/cars/types'
 
 const PAGE_SIZE = 20
 
 /** Danh sách xe rút gọn (home / xe tương tự). */
-export function useSearchCars({ limit = 12, sort = 'newest' }: { limit?: number; sort?: string } = {}) {
+export function useSearchCars({
+  limit = 12,
+  sort = 'newest',
+  enabled = true,
+}: {
+  limit?: number
+  sort?: string
+  /** false = chưa cần, đừng gọi máy chủ vội (xem useNearViewport). */
+  enabled?: boolean
+} = {}) {
   const [data, setData] = useState<{ data: CarListItem[] }>()
   const [isLoading, setLoading] = useState(true)
   useEffect(() => {
+    if (!enabled) return
     let alive = true
     ;(async () => {
       try {
@@ -19,8 +29,34 @@ export function useSearchCars({ limit = 12, sort = 'newest' }: { limit?: number;
       } catch { if (alive) setData({ data: [] }) } finally { if (alive) setLoading(false) }
     })()
     return () => { alive = false }
-  }, [limit, sort])
+  }, [limit, sort, enabled])
   return { data, isLoading }
+}
+
+/**
+ * Báo true khi phần tử sắp lọt vào tầm nhìn (mặc định còn cách 600px).
+ *
+ * Dùng để HOÃN mấy khối nằm cuối trang: khối "xe tương tự" ở trang chi tiết xe
+ * phải tải cả danh sách kho xe (đo được 54KB) - kéo về ngay lúc mở trang thì nó
+ * tranh băng thông với ảnh chiếc xe khách đang muốn xem, mà khối đó nằm tít
+ * dưới cùng, phần lớn khách còn chưa cuộn tới.
+ */
+export function useNearViewport(margin = '600px') {
+  /* Ref dạng HÀM chứ không phải useRef: lúc trang còn đang tải, phần tử mốc chưa
+     được vẽ ra nên useRef vẫn null, mà effect thì không chạy lại lần nào nữa -
+     rốt cuộc không bao giờ dò được. Ref hàm được gọi ĐÚNG lúc phần tử xuất hiện. */
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    if (!el || near) return
+    const io = new IntersectionObserver(
+      (entries) => { if (entries[0]?.isIntersecting) { setNear(true); io.disconnect() } },
+      { rootMargin: margin },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [el, near, margin])
+  return { ref: setEl, near }
 }
 
 /**
@@ -118,7 +154,7 @@ export function useCar(carId: string) {
   useEffect(() => {
     let alive = true
     setLoading(true); setError(false)
-    fetchCar(carId)
+    loadCar(carId)
       .then((c) => {
         if (!alive) return
         if (c) setData(mapDetail(c)); else setError(true)

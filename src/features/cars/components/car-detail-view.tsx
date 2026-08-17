@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom'
 import { useToast } from '@/components/ui/toast'
 import { CarCard } from '@/features/cars/components/car-card'
 import { FavoriteButton } from '@/features/favorites/favorite-button'
-import { useCar, useSearchCars } from '@/features/cars/hooks/use-cars'
+import { useCar, useNearViewport, useSearchCars } from '@/features/cars/hooks/use-cars'
 import type { CarDetail, CarListItem } from '@/features/cars/types'
 import { CAR_FEATURES_WITH_ICONS, FUEL_LABELS, TRANSMISSION_LABELS } from '@/features/cars/constants'
 import { formatMoney, discountedPrice } from '@/lib/format'
@@ -329,7 +329,10 @@ export function CarDetailView({
   const { data: car, isLoading, isError } = useCar(carId)
   // Lấy rộng cả kho rồi tự chấm điểm - lấy sẵn 20 xe theo điểm sao thì tập
   // ứng viên quá hẹp, dễ gợi ý lệch hẳn phân khúc.
-  const { data: similar } = useSearchCars({ limit: 300, sort: 'newest' })
+  /* Khối gợi ý nằm cuối trang: chỉ đi lấy danh sách kho xe khi khách cuộn gần
+     tới, để lúc mở trang băng thông dành hết cho ảnh chiếc xe đang xem. */
+  const { ref: similarRef, near: similarNear } = useNearViewport()
+  const { data: similar } = useSearchCars({ limit: 300, sort: 'newest', enabled: similarNear })
   /* Ảnh đang xem trong khung toàn màn hình; null là đang đóng. Toàn bộ phần
      phóng to / vuốt qua lại / kéo xuống để đóng nằm trong ImageLightbox. */
   const [lightbox, setLightbox] = useState<number | null>(null)
@@ -962,6 +965,8 @@ export function CarDetailView({
         {/* RIGHT - thông tin xe + hộp giá (mobile: nằm TRÊN phần nội dung) */}
       </div>
 
+      {/* Mốc dò: nằm ngay trước khối gợi ý, chạm tầm nhìn là bắt đầu tải. */}
+      <div ref={similarRef} aria-hidden className="h-px" />
       {similarCars.length > 0 && (
         <div id="sec-goi-y" className="mt-10 scroll-mt-32 max-lg:mb-2">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
