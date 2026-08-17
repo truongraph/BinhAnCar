@@ -77,7 +77,13 @@ export function PwaInstallPrompt() {
   if (!visible) return null
 
   return (
-    <div className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-md sm:inset-x-auto sm:right-4 sm:bottom-4">
+    /* Điện thoại có thanh menu dính đáy: nếu neo theo `bottom-3` thì thẻ mời cài
+       nằm ĐÈ lên menu đó. Chừa đúng chiều cao thật của thanh (biến --mnav do
+       site-layout đo) rồi mới đặt thẻ lên trên. */
+    <div
+      style={{ bottom: 'calc(var(--mnav, 0px) + 0.75rem)' }}
+      className="fixed inset-x-3 z-[60] mx-auto max-w-md sm:inset-x-auto sm:right-4"
+    >
       <div className="border-border bg-card rounded-2xl border p-3.5 shadow-xl">
         <div className="flex items-start gap-3">
           <span className="from-primary grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br to-[#0a2c6a] text-white">
