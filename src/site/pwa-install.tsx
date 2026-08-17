@@ -138,12 +138,15 @@ function InstallDialog({
   onOpenChange,
   deferred,
   showQr,
+  qrOnly,
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
   deferred: BIPEvent | null
   /** Quét bằng máy khác thì cần mã QR; vừa quét xong mà hiện lại mã thì thừa. */
   showQr: boolean
+  /** Chỉ đưa mã cho máy khác quét - máy đang dùng cài được rồi, không cần hướng dẫn. */
+  qrOnly?: boolean
 }) {
   const name = useSettings((x) => x.settings.companyName)
 
@@ -164,14 +167,16 @@ function InstallDialog({
               </div>
               <p className="text-muted-foreground text-center text-xs leading-relaxed">
                 Mở <b>camera điện thoại</b> và hướng vào mã này. Bấm vào liên kết hiện ra,
-                website mở lên là có ngay nút cài đặt.
+                điện thoại sẽ hỏi <b>“Cài đặt {name}?”</b> - bấm Cài đặt là xong.
               </p>
-              <div className="text-muted-foreground flex items-center gap-3 text-[11px] font-semibold uppercase">
-                <span className="bg-border h-px flex-1" /> hoặc <span className="bg-border h-px flex-1" />
-              </div>
+              {!qrOnly && (
+                <div className="text-muted-foreground flex items-center gap-3 text-[11px] font-semibold uppercase">
+                  <span className="bg-border h-px flex-1" /> hoặc <span className="bg-border h-px flex-1" />
+                </div>
+              )}
             </>
           )}
-          <InstallAction deferred={deferred} onDone={() => onOpenChange(false)} />
+          {!qrOnly && <InstallAction deferred={deferred} onDone={() => onOpenChange(false)} />}
         </DialogBody>
       </DialogContent>
     </Dialog>
@@ -181,13 +186,22 @@ function InstallDialog({
 /**
  * Nút "Cài ứng dụng".
  *
- * Bấm vào là mở hộp thoại có MÃ QR (đưa cho khách quét bằng máy của họ) và nút
- * cài đặt cho chính máy đang dùng. Đã cài rồi (đang chạy dạng ứng dụng) thì ẩn.
+ * MÁY CÀI ĐƯỢC (Android/máy tính dùng Chrome, Edge): bấm một cái là hiện thẳng
+ * hộp thoại "Cài đặt Bình An Car?" của hệ điều hành, đồng ý là máy tự cài xong -
+ * KHÔNG chen thêm hộp thoại nào của website vào giữa, vì mỗi lớp chen vào là
+ * thêm một lần bấm mà chẳng cho biết thêm điều gì.
+ *
+ * iPhone/iPad: Safari không cho website tự cài, buộc phải hướng dẫn hai bước.
+ * Máy không cài được: hiện mã QR để chuyển sang điện thoại.
+ *
+ * Đã cài rồi (đang chạy dạng ứng dụng) thì ẩn nút đi.
  */
 export function PwaInstallButton({ className }: { className?: string }) {
   const [deferred, setDeferred] = useState<BIPEvent | null>(null)
   const [open, setOpen] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
   const [installed, setInstalled] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (isStandalone()) { setInstalled(true); return }
@@ -203,19 +217,58 @@ export function PwaInstallButton({ className }: { className?: string }) {
 
   if (installed) return null
 
+  const canInstallHere = !!deferred
+
+  const onClick = async () => {
+    // Cài được ngay tại máy này → gọi thẳng hộp thoại của hệ điều hành.
+    if (deferred) {
+      setBusy(true)
+      try {
+        deferred.prompt()
+        const { outcome } = await deferred.userChoice
+        /* Sự kiện này dùng MỘT LẦN. Người dùng bấm "Không" thì bỏ đi và chuyển
+           nút sang dạng hướng dẫn/QR, chứ giữ lại thì lần bấm sau không ăn gì
+           mà nhìn như website bị treo. */
+        setDeferred(null)
+        if (outcome === 'accepted') setInstalled(true)
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    setOpen(true)
+  }
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={cn(
-          'border-primary/40 text-primary hover:bg-primary/5 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2.5 text-sm font-semibold transition',
-          className,
+      <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2', className)}>
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={busy}
+          className="border-primary/40 text-primary hover:bg-primary/5 inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2.5 text-sm font-semibold transition disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+          Cài ứng dụng
+        </button>
+
+        {/* Chỉ hiện khi máy này cài được ngay - máy không cài được thì bấm nút
+            chính đã ra mã QR rồi, để thêm dòng này nữa là thừa. */}
+        {canInstallHere && (
+          <button
+            type="button"
+            onClick={() => setQrOpen(true)}
+            className="text-muted-foreground hover:text-primary inline-flex items-center gap-1.5 text-xs font-semibold transition"
+          >
+            <QrCode className="size-3.5" /> Cài trên điện thoại khác
+          </button>
         )}
-      >
-        <QrCode className="size-4" /> Cài ứng dụng
-      </button>
-      <InstallDialog open={open} onOpenChange={setOpen} deferred={deferred} showQr />
+      </div>
+
+      {/* Máy này không cài được → hướng dẫn / mã QR */}
+      <InstallDialog open={open} onOpenChange={setOpen} deferred={null} showQr={!isIosDevice()} />
+      {/* Bấm "Cài trên điện thoại khác" → chỉ mã QR */}
+      <InstallDialog open={qrOpen} onOpenChange={setQrOpen} deferred={null} showQr qrOnly />
     </>
   )
 }
@@ -238,11 +291,13 @@ export function AppInstallOnScan() {
     if (!new URLSearchParams(search).has('app')) return
     if (isStandalone()) return
 
-    const onPrompt = (e: Event) => { e.preventDefault(); setDeferred(e as BIPEvent) }
+    /* Chrome bắn beforeinstallprompt SAU khi trang tải xong. Mở hộp thoại quá
+       sớm thì chưa có nút cài, chỉ còn dòng hướng dẫn suông - nên chờ đúng lúc
+       sự kiện tới; iPhone không bao giờ bắn sự kiện này nên có mốc 2,5 giây để
+       không chờ mãi. */
+    const onPrompt = (e: Event) => { e.preventDefault(); setDeferred(e as BIPEvent); setOpen(true) }
     window.addEventListener('beforeinstallprompt', onPrompt)
-    /* Chờ một nhịp: Chrome bắn beforeinstallprompt sau khi trang tải xong, mở
-       hộp thoại quá sớm thì chưa có nút cài, chỉ còn dòng hướng dẫn suông. */
-    const t = window.setTimeout(() => setOpen(true), 900)
+    const t = window.setTimeout(() => setOpen(true), 2500)
     return () => {
       window.removeEventListener('beforeinstallprompt', onPrompt)
       window.clearTimeout(t)
