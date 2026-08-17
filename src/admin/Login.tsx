@@ -43,7 +43,7 @@ export function Login() {
     // Nền chuyển sắc rất nhạt như trang đăng nhập của quanlysanbong
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-secondary/60 via-background to-secondary/40 px-4 py-10">
       {/* Logo dọc phía trên thẻ */}
-      <img src="/logodung.png" alt="Bình An Car" className="mb-3 h-28 w-auto object-contain" />
+      <img src="/logodung.webp" alt="Bình An Car" className="mb-3 h-28 w-auto object-contain" />
 
       <div className="border-border bg-card w-full max-w-sm rounded-2xl border p-5 shadow-sm sm:p-7">
         <h1 className="text-center text-2xl font-extrabold">Đăng nhập</h1>

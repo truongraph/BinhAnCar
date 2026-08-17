@@ -74,9 +74,9 @@ export function SiteHeader() {
         {/* Thương hiệu */}
         <Link to="/" className="mr-1 flex shrink-0 items-center">
           {/* Điện thoại cũng dùng logo ngang, chỉ thu nhỏ lại cho vừa thanh menu. */}
-          <img src="/logongang.png" alt={s.companyName} className="h-10 w-auto max-w-[10.5rem] object-contain sm:hidden" />
+          <img src="/logongang.webp" alt={s.companyName} className="h-10 w-auto max-w-[10.5rem] object-contain sm:hidden" />
           <img
-            src={onDark ? '/whitelogongang.png' : (s.logo || '/logongang.png')}
+            src={onDark ? '/whitelogongang.webp' : (s.logo || '/logongang.webp')}
             alt={s.companyName}
             className="hidden h-12 w-auto max-w-[13rem] object-contain sm:block"
           />

@@ -72,7 +72,7 @@ export function Dashboard() {
       // Bài viết / thư viện / liên hệ hỏng riêng lẻ thì vẫn hiện phần còn lại
       // (vd chưa chạy migrate-content.sql thì bảng posts chưa tồn tại).
       const [allCars, c, services, news, pages, gallery] = await Promise.all([
-        loadAllCars(),
+        loadAllCars(false, false),
         fetchCounts(),
         fetchPostsAdmin('service').catch(() => [] as Post[]),
         fetchPostsAdmin('news').catch(() => [] as Post[]),

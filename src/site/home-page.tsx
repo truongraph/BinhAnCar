@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { CarCard } from '@/features/cars/components/car-card'
 import { loadAllCars, filterCars, mapListItem, type SearchQuery } from '@/features/cars/data'
 import type { CarListItem } from '@/features/cars/types'
-import { fetchPublishedPosts, type Post } from '@/features/content/api'
+import { bootServices, fetchPublishedPosts, type Post } from '@/features/content/api'
 import { useSettings } from '@/store/settings'
 import { usePageMeta, useJsonLd } from '@/hooks/use-page-meta'
 import { useSiteVehicleTypes } from '@/features/catalog/hooks/use-catalog'
@@ -263,7 +263,8 @@ function Hero() {
  * dịch vụ đó. Lấy 3 dịch vụ đầu trong Admin → Dịch vụ (theo thứ tự sắp xếp).
  */
 function ServiceStrip() {
-  const [list, setList] = useState<Post[]>([])
+  // Máy chủ nhúng sẵn 3 dịch vụ vào HTML → vẽ được ngay từ khung hình đầu.
+  const [list, setList] = useState<Post[]>(() => bootServices() ?? [])
   useEffect(() => {
     let alive = true
     fetchPublishedPosts('service').then((all) => { if (alive) setList(all.slice(0, 3)) }).catch(() => {})

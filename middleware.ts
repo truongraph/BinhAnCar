@@ -46,18 +46,22 @@ const trim = (s: string, max = 200) => {
 }
 
 /** Gọi PostgREST của Supabase bằng khoá công khai (chỉ đọc). */
-async function sb(path: string) {
-  if (!SUPABASE_URL || !SUPABASE_KEY) return null
+async function sbAll(path: string): Promise<unknown[]> {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return []
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${SUPABASE_KEY}` },
     })
-    if (!res.ok) return null
+    if (!res.ok) return []
     const rows = (await res.json()) as unknown[]
-    return rows?.[0] ?? null
+    return Array.isArray(rows) ? rows : []
   } catch {
-    return null
+    return []
   }
+}
+
+async function sb(path: string) {
+  return (await sbAll(path))[0] ?? null
 }
 
 type Meta = {
@@ -340,8 +344,48 @@ async function searchMeta(sp: URLSearchParams, origin: string): Promise<Meta | n
   }
 }
 
+/* =====================================================================
+   NHÚNG SẴN CẤU HÌNH WEBSITE VÀO HTML
+   ---------------------------------------------------------------------
+   Trước đây trình duyệt phải đi đường vòng mới vẽ được phần đầu trang:
+       tải HTML → tải mã JS → gọi Supabase lấy cấu hình → mới biết link banner
+       → mới tải ảnh banner
+   Bốn chặng nối đuôi nhau, trên 4G mất hơn 2 giây mới thấy banner.
+
+   Máy chủ vốn đã nằm sát Supabase nên lấy cấu hình rất nhanh. Nhúng thẳng vào
+   HTML thì trình duyệt có ngay từ khung hình đầu, bỏ được hai chặng giữa; đồng
+   thời khai báo nạp trước ảnh banner để nó tải song song với mã JS.
+   ===================================================================== */
+interface Boot { json: string; hero: string; services?: string }
+
+async function bootData(isHome: boolean): Promise<Boot | null> {
+  /* Dải 3 ảnh dịch vụ nằm ngay dưới banner, tức là NGAY TRONG màn hình đầu.
+     Không nhúng sẵn thì trình duyệt phải chờ: mã JS chạy → hỏi Supabase danh
+     sách dịch vụ → mới biết link ảnh → mới tải ảnh; đo trên 4G là 6 giây mới
+     thấy ảnh, và chính nó là "nội dung lớn nhất" mà Google chấm điểm. */
+  const [row, services] = await Promise.all([
+    sb('site_settings?id=eq.1&select=data') as Promise<any>,
+    isHome
+      ? sbAll('posts?type=eq.service&published=is.true&select=id,type,title,slug,excerpt,cover_url,published,published_at,sort_order,created_at,updated_at&order=sort_order.asc&order=published_at.desc&limit=3')
+      : Promise.resolve([]),
+  ])
+  const data = row?.data
+  if (!data) return null
+  /* Chỉ TRANG CHỦ mới có khung banner. Trang khác mà vẫn khai báo nạp trước là
+     bắt máy khách tải một tấm ảnh to chẳng dùng tới, cướp băng thông của ảnh thật. */
+  const hero: string = isHome ? (data.heroSlides?.[0] || data.heroImage || '') : ''
+  // </script> nằm trong dữ liệu sẽ cắt ngang thẻ script → phải vô hiệu hoá.
+  const json = JSON.stringify(data).replace(/</g, '\\u003c')
+  const list = Array.isArray(services) ? services : []
+  return {
+    json,
+    hero,
+    services: list.length ? JSON.stringify(list).replace(/</g, '\\u003c') : undefined,
+  }
+}
+
 /** Thay các thẻ mô tả sẵn có trong index.html bằng thẻ của trang này. */
-function inject(html: string, meta: Meta, url: string) {
+function inject(html: string, meta: Meta, url: string, boot?: Boot | null) {
   const cleaned = html
     .replace(/<title>[\s\S]*?<\/title>/i, '')
     .replace(/<meta\s+name="description"[^>]*>/gi, '')
@@ -370,8 +414,18 @@ ${meta.image ? `<meta property="og:image" content="${esc(meta.image)}" />` : ''}
 <meta name="twitter:description" content="${esc(meta.desc)}" />
 ${meta.image ? `<meta name="twitter:image" content="${esc(meta.image)}" />` : ''}
 ${meta.jsonLd ? `<script type="application/ld+json" data-ssr="1">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
+${boot?.hero ? `<link rel="preload" as="image" href="${esc(boot.hero)}" fetchpriority="high" />` : ''}
 `
-  return cleaned.replace(/<head>/i, `<head>${tags}`)
+  const withHead = cleaned.replace(/<head>/i, `<head>${tags}`)
+  if (!boot) return withHead
+  /* Đặt CUỐI body: dữ liệu này không cần cho việc vẽ khung hình đầu, để trên
+     <head> chỉ tổ làm trình duyệt phải đọc hết mới xuống được phần thân. */
+  return withHead.replace(
+    /<\/body>/i,
+    `<script id="__boot" type="application/json">${boot.json}</script>` +
+      (boot.services ? `<script id="__boot_services" type="application/json">${boot.services}</script>` : '') +
+      '</body>',
+  )
 }
 
 export default async function middleware(req: Request) {
@@ -412,10 +466,14 @@ export default async function middleware(req: Request) {
 
   // Không lấy được dữ liệu → để nguyên luồng cũ, trang vẫn chạy bình thường.
   if (!meta) return undefined
-  const shell = await fetch(new URL('/index.html', url.origin))
+  // Lấy cấu hình song song với việc đọc khung HTML - không nối đuôi nhau.
+  const [shell, boot] = await Promise.all([
+    fetch(new URL('/index.html', url.origin)),
+    bootData(path === '/').catch(() => null),
+  ])
   if (!shell.ok) return undefined
 
-  const html = inject(await shell.text(), meta, `${url.origin}${path}`)
+  const html = inject(await shell.text(), meta, `${url.origin}${path}`, boot)
   return new Response(html, {
     headers: {
       'content-type': 'text/html; charset=utf-8',

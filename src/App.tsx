@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -12,7 +12,7 @@ import { useCustomer } from '@/store/customer'
 import { useFavorites } from '@/store/favorites'
 import { initSmoothScroll, destroySmoothScroll } from '@/lib/smooth-scroll'
 import { initDragScroll } from '@/lib/drag-scroll'
-
+import { Analytics } from "@vercel/analytics/next"
 import { ErrorBoundary } from '@/components/error-boundary'
 
 import { SiteLayout } from '@/site/site-layout'
@@ -107,6 +107,9 @@ export default function App() {
 
   // Cho phép KÉO CHUỘT để trượt các dải ngang khi xem trên máy tính.
   useEffect(() => initDragScroll(), [])
+  // Lượt vẽ đầu tiên: dùng để biết cấu hình có sẵn ngay hay phải chờ mạng.
+  const firstPaint = useRef(true)
+
 
   /* Gỡ màn hình chờ (logo giữa nền trắng, khai báo sẵn trong index.html) khi
      cấu hình website đã nạp xong. Có chốt an toàn 4 giây: mạng lỗi cũng không
@@ -118,7 +121,16 @@ export default function App() {
       el.classList.add('is-hidden')
       window.setTimeout(() => el.remove(), 400)
     }
-    if (settingsLoaded) { hide(); return }
+    if (settingsLoaded) {
+      /* Cấu hình đã có sẵn ngay từ HTML (máy chủ nhúng vào) → nội dung vẽ được
+         luôn, gỡ thẳng màn hình chờ. Để nó mờ dần 400ms nữa thì tấm banner nằm
+         sau lớp phủ đó, mốc "nội dung lớn nhất hiện ra" bị tính trễ đúng bấy
+         nhiêu. Chỉ khi phải chờ mạng mới cần mờ dần cho êm. */
+      if (firstPaint.current) el.remove()
+      else hide()
+      return
+    }
+    firstPaint.current = false
     const t = window.setTimeout(hide, 4000)
     return () => window.clearTimeout(t)
   }, [settingsLoaded])
@@ -133,6 +145,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
     <ToastProvider>
       <BrowserRouter>
+      <Analytics/>
         <Toaster position="top-center" richColors />
         <AuthModalProvider>
         <CarModalProvider>

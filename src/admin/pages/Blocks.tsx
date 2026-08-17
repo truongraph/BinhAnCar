@@ -55,7 +55,7 @@ export function Blocks() {
   const load = () => { fetchCarBlocks().then(setBlocks).catch(() => setBlocks([])) }
   useEffect(() => {
     load()
-    loadAllCars().then((rows) => setCarList(rows.map(mapListItem))).catch(() => {})
+    loadAllCars(false, false).then((rows) => setCarList(rows.map(mapListItem))).catch(() => {})
   }, [])
 
   const now = Date.now()

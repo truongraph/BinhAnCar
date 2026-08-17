@@ -127,7 +127,7 @@ export function AdminSidebar() {
           ) : (
             /* Logo ngang bản trắng - đã có sẵn chữ nên không kèm tên công ty. */
             <img
-              src="/whitelogongang.png"
+              src="/whitelogongang.webp"
               alt={s.companyName || APP_NAME}
               className="h-15 w-auto max-w-[200px] shrink-0 object-contain object-center"
             />

@@ -136,7 +136,7 @@ export function Schedule() {
     [cars],
   )
 
-  useEffect(() => { loadAllCars().then((rows) => setCars(rows.map(mapListItem))).catch(() => {}) }, [])
+  useEffect(() => { loadAllCars(false, false).then((rows) => setCars(rows.map(mapListItem))).catch(() => {}) }, [])
   useEffect(() => { fetchFleetHolds().then(setHolds).catch(() => setHolds([])) }, [reloadKey])
 
   // Trạng thái hiện thời từng xe (badge) + thống kê toàn đội.

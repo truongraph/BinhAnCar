@@ -112,10 +112,36 @@ export async function fetchPostsAdmin(type: PostType): Promise<Post[]> {
   return (data ?? []).map(mapPost)
 }
 
-/** Danh sách bài ĐÃ ĐĂNG cho website. */
+/* Các cột đủ để dựng THẺ bài viết (ảnh bìa, tiêu đề, mô tả ngắn, ngày đăng).
+   Cố ý BỎ `content` và `blocks`: đó là toàn bộ thân bài dạng HTML/khối - đo được
+   52KB cho mục Tin tức, tải về chỉ để hiện 4 cái thẻ ở trang chủ rồi vứt đi.
+   Bản gọn còn 4KB. Trang chi tiết bài vẫn lấy đủ qua fetchPostBySlug. */
+const POST_CARD_SELECT =
+  'id,type,title,slug,excerpt,cover_url,published,published_at,sort_order,created_at,updated_at'
+
+/**
+ * 3 dịch vụ mà MÁY CHỦ đã nhúng sẵn vào HTML trang chủ (thẻ #__boot_services,
+ * xem middleware.ts). Dải ảnh dịch vụ nằm ngay trong màn hình đầu; không có
+ * bản nhúng này thì phải chờ mã JS chạy xong rồi mới hỏi được máy chủ, đo trên
+ * 4G là 6 giây mới thấy ảnh. Trả về null nếu không có (trang khác, hoặc chạy
+ * bằng máy chủ phát triển) - lúc đó vẫn gọi mạng như thường.
+ */
+export function bootServices(): Post[] | null {
+  if (typeof document === 'undefined') return null
+  const el = document.getElementById('__boot_services')
+  if (!el?.textContent) return null
+  try {
+    const rows = JSON.parse(el.textContent) as Record<string, unknown>[]
+    return Array.isArray(rows) && rows.length ? rows.map(mapPost) : null
+  } catch {
+    return null
+  }
+}
+
+/** Danh sách bài ĐÃ ĐĂNG cho website (chỉ dữ liệu để hiện thẻ, không có thân bài). */
 export async function fetchPublishedPosts(type: PostType): Promise<Post[]> {
   const { data, error } = await db()
-    .from('posts').select('*').eq('type', type).eq('published', true)
+    .from('posts').select(POST_CARD_SELECT).eq('type', type).eq('published', true)
     .order('sort_order', { ascending: true })
     .order('published_at', { ascending: false })
   if (error) throw error

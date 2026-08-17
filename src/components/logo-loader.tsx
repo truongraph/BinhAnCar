@@ -22,7 +22,7 @@ export function LogoLoader({ className }: { className?: string }) {
   return (
     <div className={cn('grid place-items-center bg-white', 'min-h-[100svh] sm:min-h-[60vh]', className)}>
       <img
-        src="/logodung.png"
+        src="/logodung.webp"
         alt=""
         className="w-[150px] max-w-[45vw] animate-pulse motion-reduce:animate-none"
       />

@@ -129,6 +129,8 @@ export interface CarQuery {
   /** Các kiểu sắp xếp - khớp với SORT_OPTIONS ở trang kho xe. */
   sort?: 'newest' | 'oldest' | 'price_asc' | 'price_desc' | 'name_asc' | 'name_desc' | 'rating'
   includeHidden?: boolean   // admin xem cả xe ẩn
+  /** Trang khách: chỉ lấy các cột cần cho thẻ xe + bộ lọc (nhẹ hơn một nửa). */
+  light?: boolean
 }
 
 const CAR_SELECT = `
@@ -137,6 +139,18 @@ const CAR_SELECT = `
   model:car_models(*),
   vehicleType:vehicle_types(*),
   images:car_images(*)
+`
+
+/* Bản GỌN cho trang khách: chỉ các cột thật sự dùng để hiện thẻ xe và lọc.
+   Bản đầy đủ ở trên kéo về cả mô tả, điều khoản, ghi chú nội bộ… - đo được
+   100KB cho 34 xe, tải trên 4G mất hơn một giây và giành băng thông với ảnh
+   banner. Bản gọn còn chưa tới một nửa. Trang chi tiết xe vẫn dùng bản đầy đủ. */
+const CAR_SELECT_LIGHT = `
+  id, name, year, seats, fuel, transmission, features, color, fuel_consumption,
+  daily_price, price_note, discount, discount_type, rating_avg, rating_count,
+  status, sort_order, created_at, brand_id, model_id, vehicle_type_id,
+  brand:brands(id,name), model:car_models(id,name), vehicleType:vehicle_types(id,name),
+  images:car_images(url,is_cover,sort_no)
 `
 
 function shapeCar(row: any): Car {
@@ -151,7 +165,7 @@ function shapeCar(row: any): Car {
 }
 
 export async function fetchCars(query: CarQuery = {}): Promise<Car[]> {
-  let q = db().from('cars').select(CAR_SELECT)
+  let q = db().from('cars').select(query.light ? CAR_SELECT_LIGHT : CAR_SELECT)
   if (!query.includeHidden) q = q.eq('status', 'AVAILABLE')
   if (query.brandId) q = q.eq('brand_id', query.brandId)
   if (query.modelId) q = q.eq('model_id', query.modelId)

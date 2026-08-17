@@ -61,18 +61,24 @@ export function mapDetail(c: Car): CarDetail {
   }
 }
 
-/* -------- cache tải toàn bộ xe (dùng chung nhiều hook, tránh gọi lại liên tục) -------- */
-let cache: { at: number; promise: Promise<Car[]> } | null = null
+/* -------- cache tải toàn bộ xe (dùng chung nhiều hook, tránh gọi lại liên tục) --------
+   Hai bản riêng: trang khách lấy bản GỌN (chỉ cột để hiện thẻ xe + lọc, ~51KB
+   thay vì ~101KB), admin lấy bản ĐẦY ĐỦ vì còn cần biển số, giá cuối tuần… */
+type Cache = { at: number; promise: Promise<Car[]> } | null
+let cacheLight: Cache = null
+let cacheFull: Cache = null
 const TTL = 20_000
 
-export function loadAllCars(force = false): Promise<Car[]> {
+export function loadAllCars(force = false, light = true): Promise<Car[]> {
   const now = Date.now()
-  if (!force && cache && now - cache.at < TTL) return cache.promise
-  const promise = fetchCars({ includeHidden: false, sort: 'newest' }).catch((e) => {
-    cache = null
+  const hit = light ? cacheLight : cacheFull
+  if (!force && hit && now - hit.at < TTL) return hit.promise
+  const promise = fetchCars({ includeHidden: false, sort: 'newest', light }).catch((e) => {
+    if (light) cacheLight = null; else cacheFull = null
     throw e
   })
-  cache = { at: now, promise }
+  if (light) cacheLight = { at: now, promise }
+  else cacheFull = { at: now, promise }
   return promise
 }
 

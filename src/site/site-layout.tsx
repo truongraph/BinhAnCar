@@ -219,7 +219,7 @@ function MobileTopBar() {
       <div className="relative z-40 bg-[#01152F] pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="container flex items-center h-20 gap-2">
           <Link to="/" className="min-w-0 shrink">
-            <img src="/whitelogongang.png" alt={s.companyName} className="h-12 w-auto max-w-[13rem] object-contain" />
+            <img src="/whitelogongang.webp" alt={s.companyName} className="h-12 w-auto max-w-[13rem] object-contain" />
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-3 pt-1">
             {s.facebook && (
@@ -524,7 +524,7 @@ export function SiteLayout() {
         <div className="container grid gap-7 py-8 md:grid-cols-2 lg:grid-cols-[1.1fr_1fr_1.1fr] lg:gap-9">
           <div>
             <Link to="/" className="inline-flex items-center">
-              <img src={s.logo || '/logongang.png'} alt={s.companyName} className="h-14 w-auto max-w-[19rem] object-contain" />
+              <img src={s.logo || '/logongang.webp'} alt={s.companyName} className="h-14 w-auto max-w-[19rem] object-contain" />
             </Link>
             <p className="text-muted-foreground mt-2.5 max-w-full text-[15px] leading-relaxed">
               {s.footerNote}

@@ -28,18 +28,29 @@ export function FadeImg({
 }) {
   const [done, setDone] = useState(false)
 
+  /* Ảnh ưu tiên (banner đầu trang) KHÔNG mờ dần: máy chủ đã khai báo nạp trước
+     nên ảnh thường có sẵn ngay lúc React vẽ; thêm 500ms mờ dần vào nữa là tự
+     mình đẩy lùi mốc "nội dung lớn nhất hiện ra" - chỉ số Google chấm nặng nhất.
+     Ảnh thường vẫn mờ dần cho êm mắt. */
+  const instant = !!priority
+
   return (
     <>
-      {!done && <span aria-hidden className="bg-secondary absolute inset-0 animate-pulse" />}
+      {!done && !instant && <span aria-hidden className="bg-secondary absolute inset-0 animate-pulse" />}
       <img
         src={src}
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
-        decoding="async"
+        decoding={priority ? 'sync' : 'async'}
         onLoad={() => setDone(true)}
         onError={() => setDone(true)}
-        className={cn('transition-opacity duration-500', done ? 'opacity-100' : 'opacity-0', className, imgClassName)}
+        className={cn(
+          !instant && 'transition-opacity duration-500',
+          !instant && (done ? 'opacity-100' : 'opacity-0'),
+          className,
+          imgClassName,
+        )}
       />
     </>
   )

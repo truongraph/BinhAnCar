@@ -87,6 +87,8 @@
   <!-- Phông tự lưu trên máy chủ: nạp sớm hai bảng chữ thật sự dùng (Việt + Latin).
        Trước đây gọi sang fonts.googleapis.com, thẻ đó CHẶN việc vẽ trang - đo trên
        4G có lần mất 7,8 giây chỉ riêng bước phân giải tên miền và tải CSS. -->
+  <!-- Logo màn hình chờ: nằm trong <body> nên trình duyệt phát hiện trễ; khai báo trước để tải song song với font. -->
+  <link rel="preload" as="image" href="/logodung.webp" fetchpriority="high" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/manrope-vietnamese-89cd8db6.woff2" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/manrope-latin-b4295101.woff2" />
 </head>
@@ -134,7 +136,7 @@
       }
     }
   </style>
-  <div id="splash"><img src="/logodung.png" alt="Bình An Car" /></div>
+  <div id="splash"><img src="/logodung.webp" alt="Bình An Car" /></div>
 
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>
