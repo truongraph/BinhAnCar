@@ -39,6 +39,28 @@ const esc = (s: string) =>
 
 const money = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`
 
+/* =====================================================================
+   ẢNH CHO KHUNG XEM TRƯỚC KHI CHIA SẺ
+   ---------------------------------------------------------------------
+   Ảnh trên web là WebP cho nhẹ, nhưng Zalo chỉ nhận JPG/JPEG/PNG còn Facebook
+   thì lúc được lúc không - nên dán link xe vào Zalo hay ra khung trắng trơn.
+
+   Mỗi ảnh xe/bài viết có sẵn một bản song sinh JPEG 1200×630 nằm ở thư mục og/,
+   CÙNG TÊN với ảnh gốc (xem uploadToR2 và scripts/make-og-images.mjs). Ở đây chỉ
+   việc đổi đường dẫn theo quy tắc tên, không phải hỏi thêm cơ sở dữ liệu.
+
+       https://img.binhancar.vn/cars/5d28…b7.webp
+    →  https://img.binhancar.vn/og/5d28…b7.jpg
+   ===================================================================== */
+const OG_W = 1200
+const OG_H = 630
+
+function shareImage(url: string): string {
+  if (!url) return ''
+  const m = url.match(/^(https?:\/\/[^/]+)\/(?:cars|posts)\/([^/.]+)\.\w+$/)
+  return m ? `${m[1]}/og/${m[2]}.jpg` : url
+}
+
 /** Gộp xuống dòng, cắt bớt cho vừa khung xem trước của Facebook/Zalo. */
 const trim = (s: string, max = 200) => {
   const one = (s ?? '').replace(/\s+/g, ' ').trim()
@@ -109,7 +131,7 @@ const orgNode = (origin: string) => ({
   name: SITE_NAME,
   url: `${origin}/`,
   logo: { '@type': 'ImageObject', url: `${origin}/logongang.png` },
-  image: `${origin}/nen.png`,
+  image: `${origin}/og-default.jpg`,
   areaServed: { '@type': 'City', name: 'Thành phố Hồ Chí Minh' },
 })
 
@@ -316,7 +338,7 @@ async function searchMeta(sp: URLSearchParams, origin: string): Promise<Meta | n
   const fallback: Meta = {
     title: base.title,
     desc: base.desc,
-    image: `${origin}/nen.png`,
+    image: `${origin}/og-default.jpg`,
     type: 'website',
     canonical: `${origin}/search`,
   }
@@ -385,7 +407,7 @@ async function searchMeta(sp: URLSearchParams, origin: string): Promise<Meta | n
   return {
     title,
     desc,
-    image: `${origin}/nen.png`,
+    image: `${origin}/og-default.jpg`,
     type: 'website',
     // Tự trỏ về chính nó (kèm bộ lọc) để Google hiểu đây là trang riêng, đáng xếp hạng.
     canonical: `${origin}/search?${facet}=${encodeURIComponent(value)}`,
@@ -453,6 +475,11 @@ function inject(html: string, meta: Meta, url: string, boot?: Boot | null) {
     // Trang lọc phức tạp cần thẻ robots riêng → thay luôn thẻ mặc định.
     .replace(meta.robots ? /<meta\s+name="robots"[^>]*>/gi : /(?!)/g, '')
 
+  /* Ảnh chia sẻ: đổi sang bản JPEG. Khai luôn KÍCH THƯỚC - thiếu hai thẻ này thì
+     Facebook/Zalo phải tự tải ảnh về đo, gặp mạng chậm là nó bỏ qua luôn và khung
+     xem trước trống trơn. Bản og/ nào cũng đúng 1200×630 nên khai cứng được. */
+  const img = shareImage(meta.image)
+
   const tags = `
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.desc)}" />
@@ -464,11 +491,16 @@ ${meta.robots ? `<meta name="robots" content="${esc(meta.robots)}" />` : ''}
 <meta property="og:url" content="${esc(url)}" />
 <meta property="og:title" content="${esc(meta.ogTitle ?? meta.title)}" />
 <meta property="og:description" content="${esc(meta.desc)}" />
-${meta.image ? `<meta property="og:image" content="${esc(meta.image)}" />` : ''}
-<meta name="twitter:card" content="${meta.image ? 'summary_large_image' : 'summary'}" />
+${img ? `<meta property="og:image" content="${esc(img)}" />
+<meta property="og:image:secure_url" content="${esc(img)}" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content="${OG_W}" />
+<meta property="og:image:height" content="${OG_H}" />
+<meta property="og:image:alt" content="${esc(meta.ogTitle ?? meta.title)}" />` : ''}
+<meta name="twitter:card" content="${img ? 'summary_large_image' : 'summary'}" />
 <meta name="twitter:title" content="${esc(meta.ogTitle ?? meta.title)}" />
 <meta name="twitter:description" content="${esc(meta.desc)}" />
-${meta.image ? `<meta name="twitter:image" content="${esc(meta.image)}" />` : ''}
+${img ? `<meta name="twitter:image" content="${esc(img)}" />` : ''}
 ${meta.jsonLd ? `<script type="application/ld+json" data-ssr="1">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 ${boot?.hero ? `<link rel="preload" as="image" href="${esc(boot.hero)}" fetchpriority="high" />` : ''}
 `
@@ -500,7 +532,7 @@ export default async function middleware(req: Request) {
     meta = {
       title: p.title,
       desc: p.desc,
-      image: `${url.origin}/nen.png`,
+      image: `${url.origin}/og-default.jpg`,
       type: 'website',
       /* Trang chủ: khai báo TÊN WEBSITE (để kết quả tìm kiếm hiện "Bình An Car"
          chứ không phải "binhancar.vn"), ô tìm kiếm, và pháp nhân + logo.

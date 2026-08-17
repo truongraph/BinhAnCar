@@ -12,8 +12,6 @@ import { useCustomer } from '@/store/customer'
 import { useFavorites } from '@/store/favorites'
 import { initSmoothScroll, destroySmoothScroll } from '@/lib/smooth-scroll'
 import { initDragScroll } from '@/lib/drag-scroll'
-// Bản dành cho React thuần (Vite). Bản "/next" là của Next.js - gọi vào các
-// hàm chỉ Next mới có nên build sẽ hỏng ngay.
 import { Analytics } from "@vercel/analytics/react"
 import { ErrorBoundary } from '@/components/error-boundary'
 

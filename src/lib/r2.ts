@@ -12,6 +12,7 @@
    ===================================================================== */
 
 import { supabase, supabaseAdmin } from '@/lib/supabase'
+import { makeShareCard } from '@/lib/image'
 
 const PUBLIC_URL = (import.meta.env.VITE_R2_PUBLIC_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -60,21 +61,22 @@ function randomKey(folder: string, file: File) {
   return `${folder}/${rand}.${ext}`
 }
 
-/** Đẩy một tệp đã nén lên R2, trả về đường dẫn công khai để lưu vào CSDL. */
-export async function uploadToR2(file: File, folder: string): Promise<string> {
-  const key = randomKey(folder, file)
-  const { uploadUrl, publicUrl } = await call<{ uploadUrl: string; publicUrl: string }>('sign', { key })
+/** Thư mục có ảnh được đem đi chia sẻ → cần thêm bản JPEG cho khung xem trước. */
+const SHARE_FOLDERS = new Set(['cars', 'posts'])
 
+/** Một lượt PUT lên R2 kèm hạn lưu đệm dài. */
+async function putR2(key: string, body: Blob, type: string) {
+  const { uploadUrl, publicUrl } = await call<{ uploadUrl: string; publicUrl: string }>('sign', { key })
   const put = await fetch(uploadUrl, {
     method: 'PUT',
     headers: {
-      'content-type': file.type || 'application/octet-stream',
+      'content-type': type || 'application/octet-stream',
       /* Không gắn Cache-Control thì Cloudflare KHÔNG lưu đệm ở biên (mỗi lượt
          xem đều phải chạy về tận kho R2 - trên mạng di động là chậm thấy rõ).
          Tên tệp sinh ngẫu nhiên, sửa ảnh là tên khác nên đặt hạn dài thoải mái. */
       'cache-control': 'public, max-age=31536000, immutable',
     },
-    body: file,
+    body,
   })
   if (!put.ok) {
     throw new Error(
@@ -83,6 +85,27 @@ export async function uploadToR2(file: File, folder: string): Promise<string> {
         : `Tải ảnh lên R2 không được (${put.status}).`,
     )
   }
+  return publicUrl
+}
+
+/** Đẩy một tệp đã nén lên R2, trả về đường dẫn công khai để lưu vào CSDL. */
+export async function uploadToR2(file: File, folder: string): Promise<string> {
+  const key = randomKey(folder, file)
+  const publicUrl = await putR2(key, file, file.type)
+
+  /* Ảnh xe và ảnh bài viết còn được đem đi dán lên Facebook/Zalo. Hai nơi đó
+     không đọc được WebP nên đẩy kèm một bản JPEG 1200×630 vào thư mục og/, cùng
+     tên - middleware cứ theo quy tắc tên mà lấy, khỏi phải lưu thêm vào CSDL.
+     Bản này hỏng thì thôi, KHÔNG chặn việc lưu ảnh chính. */
+  if (SHARE_FOLDERS.has(folder)) {
+    try {
+      const card = await makeShareCard(file)
+      if (card) await putR2(`og/${key.split('/')[1].replace(/\.\w+$/, '')}.jpg`, card, 'image/jpeg')
+    } catch (e) {
+      console.warn('Không tạo được ảnh xem trước khi chia sẻ:', e)
+    }
+  }
+
   return publicUrl
 }
 

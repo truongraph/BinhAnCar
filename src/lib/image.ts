@@ -20,6 +20,50 @@ function canEncodeWebp(): boolean {
   return webpOk
 }
 
+/* =====================================================================
+   ẢNH CHO KHUNG XEM TRƯỚC KHI CHIA SẺ (Facebook / Zalo / Messenger)
+   ---------------------------------------------------------------------
+   Ảnh trên web đều là WebP cho nhẹ, nhưng Zalo chỉ nhận JPG/JPEG/PNG - dán link
+   xe vào Zalo là khung xem trước trắng trơn, không có ảnh. Facebook cũng thường
+   xuyên bỏ qua WebP.
+
+   Vì vậy mỗi ảnh xe/bài viết còn có thêm một BẢN SONG SINH dạng JPEG, kích thước
+   1200×630 - đúng tỉ lệ khung xem trước của Facebook/Zalo, khỏi bị cắt lung tung.
+   Bản này CHỈ dùng cho thẻ chia sẻ, website vẫn hiển thị bản WebP nhẹ.
+   ===================================================================== */
+export const SHARE_CARD = { w: 1200, h: 630 }
+
+/** Dựng bản JPEG 1200×630 từ một tấm ảnh. Lỗi thì trả null (bỏ qua, không chặn upload). */
+export async function makeShareCard(file: File): Promise<Blob | null> {
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') return null
+  try {
+    const bitmap = await createImageBitmap(file)
+    const canvas = document.createElement('canvas')
+    canvas.width = SHARE_CARD.w
+    canvas.height = SHARE_CARD.h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) { bitmap.close?.(); return null }
+
+    // Nền navy thương hiệu: ảnh nào không phủ kín khung thì hai bên là màu hãng
+    // chứ không phải mảng đen.
+    ctx.fillStyle = '#011F52'
+    ctx.fillRect(0, 0, SHARE_CARD.w, SHARE_CARD.h)
+
+    /* Phủ KÍN khung (cover): ảnh xe thường 4:3 hoặc 16:9, để nguyên tỉ lệ thì
+       thừa hai dải màu hai bên nhìn rất trống. Cắt bớt trên dưới một chút nhưng
+       khung xem trước đầy đặn, bắt mắt hơn hẳn. */
+    const scale = Math.max(SHARE_CARD.w / bitmap.width, SHARE_CARD.h / bitmap.height)
+    const w = bitmap.width * scale
+    const h = bitmap.height * scale
+    ctx.drawImage(bitmap, (SHARE_CARD.w - w) / 2, (SHARE_CARD.h - h) / 2, w, h)
+    bitmap.close?.()
+
+    return await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.86))
+  } catch {
+    return null
+  }
+}
+
 /**
  * Trả về File đã nén. Nếu không nén được / ảnh đã nhỏ / là SVG-GIF → trả nguyên file gốc.
  * - maxDim: cạnh dài tối đa (px). Ảnh lớn hơn sẽ được thu nhỏ giữ tỉ lệ.
