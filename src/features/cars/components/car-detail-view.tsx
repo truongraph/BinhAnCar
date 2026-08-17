@@ -1,7 +1,7 @@
 import {
   Armchair, Calendar, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Cog,
-  Download, Facebook, Fuel, IdCard, Info, Gauge, Images, LayoutGrid, Link2, Phone,
-  Share2, ShieldCheck, Star, Tag, X, ZoomIn, ZoomOut, type LucideIcon,
+  Facebook, Fuel, IdCard, Info, Gauge, Images, LayoutGrid, Link2, Phone,
+  Share2, ShieldCheck, Star, Tag, X, type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -22,6 +22,7 @@ import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/
 import { useSettings } from '@/store/settings'
 import { CarReviewsSection } from '@/features/feedback/car-reviews-section'
 import { cn } from '@/lib/utils'
+import { ImageLightbox } from '@/components/image-lightbox'
 
 /** Skeleton trang chi tiết xe - mô phỏng bố cục thật khi đang tải. */
 function CarDetailSkeleton() {
@@ -329,27 +330,14 @@ export function CarDetailView({
   // Lấy rộng cả kho rồi tự chấm điểm - lấy sẵn 20 xe theo điểm sao thì tập
   // ứng viên quá hẹp, dễ gợi ý lệch hẳn phân khúc.
   const { data: similar } = useSearchCars({ limit: 300, sort: 'newest' })
+  /* Ảnh đang xem trong khung toàn màn hình; null là đang đóng. Toàn bộ phần
+     phóng to / vuốt qua lại / kéo xuống để đóng nằm trong ImageLightbox. */
   const [lightbox, setLightbox] = useState<number | null>(null)
-  const [zoom, setZoom] = useState(1)
 
   const [activeSlide, setActiveSlide] = useState(0)
   const [heroIdx, setHeroIdx] = useState(0) // ảnh lớn đang xem ở dải desktop
-  /* Kéo ảnh xuống để đóng (kiểu app xem ảnh): dragY là quãng đã kéo. */
-  const [dragY, setDragY] = useState(0)
-  /* dy nằm trong ref chứ không chỉ ở state: vuốt nhanh thì mấy sự kiện chạm rơi
-     vào cùng một lượt cập nhật của React, lúc thả tay đọc state vẫn thấy 0 và
-     ảnh không đóng. Ref thì luôn là số mới nhất. */
-  const dragRef = useRef<{ x: number; y: number; dy: number; axis: '' | 'x' | 'y' } | null>(null)
-  const goto = (i: number) => {
-    setLightbox(i)
-    setZoom(1)
-    setDragY(0)
-  }
-  const closeLightbox = () => {
-    setLightbox(null)
-    setZoom(1)
-    setDragY(0)
-  }
+  const goto = (i: number) => setLightbox(i)
+  const closeLightbox = () => setLightbox(null)
   const [shareOpen, setShareOpen] = useState(false)
 
   // Đã cuộn qua 400px chưa - dùng chung mốc với nút "lên đầu trang" để thanh
@@ -378,14 +366,6 @@ export function CarDetailView({
     return () => { window.clearTimeout(t); ro.disconnect(); window.removeEventListener('resize', calc) }
     // Chạy lại khi xe đã tải xong (lần đầu component chưa vẽ cột phải).
   }, [car?.id])
-
-  // Dải ảnh nhỏ dưới khung xem ảnh: luôn kéo ảnh đang xem vào tầm nhìn.
-  const stripRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (lightbox == null) return
-    const el = stripRef.current?.querySelector<HTMLElement>(`[data-thumb="${lightbox}"]`)
-    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
-  }, [lightbox])
 
   /*
     Vuốt ngang trên ảnh để đổi ảnh (điện thoại); máy tính dùng mũi tên / ảnh nhỏ.
@@ -1084,164 +1064,15 @@ export function CarDetailView({
         </DialogContent>
       </Dialog>
 
-      {/* Lightbox xem toàn bộ ảnh - đưa ra thẳng body để phủ kín mọi thanh cố định */}
-      {lightbox !== null && images.length > 0 && createPortal(
-        <div
-          className="animate-in fade-in pointer-events-auto fixed inset-0 z-[100] flex flex-col bg-black duration-200"
-          onClick={closeLightbox}
-          style={{
-            // Đang kéo thì cả lớp phủ đi theo tay và mờ dần.
-            transform: dragY ? `translateY(${dragY}px)` : undefined,
-            opacity: dragY ? Math.max(0.25, 1 - Math.abs(dragY) / 500) : undefined,
-            transition: dragRef.current ? 'none' : 'transform .25s ease-out, opacity .25s ease-out',
-          }}
-        >
-          <div className="flex items-center justify-between px-4 py-3 text-white" onClick={(e) => e.stopPropagation()}>
-            <span className="text-sm font-medium">
-              {lightbox + 1} / {images.length}
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(1, +(z - 0.25).toFixed(2)))}
-                disabled={zoom <= 1}
-                className="grid size-10 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
-                aria-label="Thu nhỏ"
-              >
-                <ZoomOut className="size-5" />
-              </button>
-              <span className="w-12 text-center text-sm">{Math.round(zoom * 100)}%</span>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}
-                disabled={zoom >= 3}
-                className="grid size-10 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
-                aria-label="Phóng to"
-              >
-                <ZoomIn className="size-5" />
-              </button>
-              <a
-                href={images[lightbox]?.url}
-                download
-                target="_blank"
-                rel="noopener noreferrer"
-                className="grid size-10 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white"
-                aria-label="Tải ảnh"
-              >
-                <Download className="size-5" />
-              </a>
-              <button
-                type="button"
-                onClick={closeLightbox}
-                className="grid size-10 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white"
-                aria-label="Đóng"
-              >
-                <X className="size-6" />
-              </button>
-            </div>
-          </div>
-
-          <div className="relative flex-1 overflow-hidden">
-            {/* Băng ảnh trượt ngang - đổi ảnh là dịch băng, không dựng lại thẻ nên không giật */}
-            {/* KHÔNG chặn sự kiện ở băng ảnh: bấm vào khoảng đen quanh ảnh là
-                đóng luôn, chỉ riêng tấm ảnh mới chặn. */}
-            <div
-              className="flex h-full w-full transition-transform duration-500 ease-out"
-              style={{ transform: `translateX(-${lightbox * 100}%)` }}
-              onTouchStart={(e) => {
-                if (zoom > 1) return
-                const t = e.touches[0]!
-                dragRef.current = { x: t.clientX, y: t.clientY, dy: 0, axis: '' }
-              }}
-              onTouchMove={(e) => {
-                const d = dragRef.current
-                if (!d) return
-                const t = e.touches[0]!
-                const dx = t.clientX - d.x
-                const dy = t.clientY - d.y
-                // Quyết định hướng một lần: nghiêng dọc mới coi là kéo để đóng.
-                if (!d.axis) {
-                  if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-                  d.axis = Math.abs(dy) > Math.abs(dx) ? 'y' : 'x'
-                }
-                if (d.axis === 'y') { d.dy = dy; setDragY(dy) }
-              }}
-              onTouchEnd={() => {
-                const d = dragRef.current
-                dragRef.current = null
-                // Kéo đủ xa (>110px) thì đóng, chưa đủ thì trả ảnh về chỗ cũ.
-                if (d?.axis === 'y' && Math.abs(d.dy) > 110) closeLightbox()
-                else setDragY(0)
-              }}
-            >
-              {images.map((img, i) => (
-                <div key={i} className="flex h-full w-full shrink-0 items-center justify-center px-4">
-                  <img
-                    src={img.url}
-                    alt=""
-                    loading={i === lightbox ? 'eager' : 'lazy'}
-                    decoding="async"
-                    onClick={(e) => e.stopPropagation()}
-                    style={{ transform: `scale(${i === lightbox ? zoom : 1})` }}
-                    className="max-h-full max-w-full object-contain transition-transform duration-200"
-                  />
-                </div>
-              ))}
-            </div>
-            {images.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    goto((lightbox - 1 + images.length) % images.length)
-                  }}
-                  className="absolute left-4 top-1/2 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-                  aria-label="Ảnh trước"
-                >
-                  <ChevronLeft className="size-6" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    goto((lightbox + 1) % images.length)
-                  }}
-                  className="absolute right-4 top-1/2 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-                  aria-label="Ảnh sau"
-                >
-                  <ChevronRight className="size-6" />
-                </button>
-              </>
-            )}
-          </div>
-
-          {images.length > 1 && (
-            <div
-              className="overflow-x-auto px-4 py-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* w-max + mx-auto: ít ảnh thì căn giữa, nhiều ảnh thì cuộn ngang mà không cắt mất ảnh đầu */}
-              <div ref={stripRef} className="mx-auto flex w-max gap-2">
-              {images.map((img, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => goto(i)}
-                  data-thumb={i}
-                  className={cn(
-                    'relative aspect-[16/11] h-16 shrink-0 overflow-hidden rounded-lg',
-                    i === lightbox ? 'ring-2 ring-white' : 'opacity-60 hover:opacity-100',
-                  )}
-                >
-                  <img src={img.url} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-              </div>
-            </div>
-          )}
-        </div>,
-        document.body,
+      {/* Khung xem ảnh toàn màn hình - dùng chung với ảnh trong bài viết/dịch vụ */}
+      {lightbox !== null && images.length > 0 && (
+        <ImageLightbox
+          images={images.map((im) => ({ url: im.url, alt: `Thuê xe ${carName} tự lái` }))}
+          index={lightbox}
+          onIndex={goto}
+          onClose={closeLightbox}
+          download
+        />
       )}
     </>
   )

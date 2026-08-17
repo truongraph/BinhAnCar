@@ -1,6 +1,7 @@
 import { usePageMeta } from '@/hooks/use-page-meta'
 import { useSettings } from '@/store/settings'
 import { Breadcrumb, PageBg, PageTitle } from '@/site/parts'
+import { ZoomableImages } from '@/components/image-lightbox'
 import { CarStoreBox, LatestPostsBox, StickyAside } from '@/site/posts-page'
 
 /* Trang GIỚI THIỆU - toàn bộ phần nội dung soạn ở Admin → Trang giới thiệu.
@@ -29,7 +30,9 @@ export function AboutPage() {
           <div className="min-w-0">
             <div className="border-border bg-card shadow-card rounded-2xl border p-4 sm:p-8">
               {cfg.content ? (
-                <div className="prose-bac" dangerouslySetInnerHTML={{ __html: cfg.content }} />
+                <ZoomableImages>
+                  <div className="prose-bac" dangerouslySetInnerHTML={{ __html: cfg.content }} />
+                </ZoomableImages>
               ) : (
                 <p className="text-muted-foreground text-[15px] leading-relaxed">
                   Nội dung giới thiệu đang được cập nhật.

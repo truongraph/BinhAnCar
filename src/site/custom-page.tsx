@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ZoomableImages } from '@/components/image-lightbox'
 import { useParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { fetchPostBySlug, type Post } from '@/features/content/api'
@@ -47,7 +48,9 @@ export function CustomPage() {
         </div>
       )}
 
-      <div className="prose-bac mx-auto mt-8 max-w-3xl" dangerouslySetInnerHTML={{ __html: page.content }} />
+      <ZoomableImages>
+        <div className="prose-bac mx-auto mt-8 max-w-3xl" dangerouslySetInnerHTML={{ __html: page.content }} />
+      </ZoomableImages>
 
       <PostCommentsSection postId={page.id} />
     </article>

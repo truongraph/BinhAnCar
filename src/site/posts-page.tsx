@@ -16,6 +16,7 @@ import { useSettings } from '@/store/settings'
 import { Button } from '@/components/ui/button'
 import { NotFoundPage } from '@/site/not-found-page'
 import { Breadcrumb, PageBg, PageTitle } from '@/site/parts'
+import { ZoomableImages } from '@/components/image-lightbox'
 import { PostBlocks } from '@/site/post-blocks'
 import { LogoLoader } from '@/components/logo-loader'
 import { PostCommentsSection } from '@/features/feedback/post-comments-section'
@@ -533,18 +534,22 @@ export function PostDetailPage({ type }: { type: PostType }) {
                   danh sách và thẻ chia sẻ, đọc lại ngay trên thân bài là thừa. */}
               <span className="bg-border mt-4 block h-px w-full sm:mt-6" />
 
-              {post.coverUrl && (
-                <div className="bg-muted mt-4 overflow-hidden rounded-xl sm:mt-7">
-                  <img src={post.coverUrl} alt={post.title} className="max-h-[26rem] w-full object-cover" />
-                </div>
-              )}
+              {/* Bọc cả ảnh bìa lẫn thân bài: bấm vào ảnh nào cũng mở khung xem
+                  toàn màn hình, vuốt qua lại được giữa tất cả ảnh của bài. */}
+              <ZoomableImages>
+                {post.coverUrl && (
+                  <div className="bg-muted mt-4 overflow-hidden rounded-xl sm:mt-7">
+                    <img src={post.coverUrl} alt={post.title} className="max-h-[26rem] w-full object-cover" />
+                  </div>
+                )}
 
-              {/* Thân bài: có khối thì hiển thị theo khối, bài cũ vẫn dùng HTML */}
-              {post.blocks?.length ? (
-                <PostBlocks blocks={post.blocks} className="mt-5 sm:mt-7" />
-              ) : (
-                <div className="prose-bac mt-5 sm:mt-7" dangerouslySetInnerHTML={{ __html: post.content }} />
-              )}
+                {/* Thân bài: có khối thì hiển thị theo khối, bài cũ vẫn dùng HTML */}
+                {post.blocks?.length ? (
+                  <PostBlocks blocks={post.blocks} className="mt-5 sm:mt-7" />
+                ) : (
+                  <div className="prose-bac mt-5 sm:mt-7" dangerouslySetInnerHTML={{ __html: post.content }} />
+                )}
+              </ZoomableImages>
 
               {/* Chia sẻ lần nữa ở cuối bài - đọc xong mới là lúc muốn gửi cho người khác */}
               {!isService && (
