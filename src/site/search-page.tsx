@@ -411,7 +411,10 @@ export function SearchPage() {
           từ đáy đúng kiểu bảng "Sắp xếp". */}
       <Sheet open={!!openSheet} onOpenChange={(o) => !o && setSheet(null)}>
         <SheetContent title={openSheet?.title}>
-          <div className="no-scrollbar space-y-1 overflow-y-auto pb-1">
+          {/* Dòng để GỌN: kho có hơn chục hãng, dòng cao 60px thì bảng dài gần
+              gấp rưỡi màn hình, cuộn mỏi tay mới hết. Rút còn 44px - vẫn đủ mức
+              44px tối thiểu cho một chỗ chạm, mà nhìn được thêm mấy hãng. */}
+          <div className="no-scrollbar space-y-0.5 overflow-y-auto pb-1">
             {(openSheet?.options ?? []).map((o) => {
               // Tiện ích chọn nhiều nên đánh dấu theo danh sách đang chọn.
               const on = openSheet?.multi ? hasFeature(o.value) : (openSheet?.value ?? '') === o.value
@@ -421,44 +424,44 @@ export function SearchPage() {
                   type="button"
                   onClick={() => { openSheet?.pick(o.value); if (!openSheet?.multi) setSheet(null) }}
                   className={cn(
-                    'flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-[15px] transition',
+                    'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm transition',
                     on ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-secondary',
                   )}
                 >
-                  <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex min-w-0 items-center gap-2.5">
                     {o.image && (
                       <img
                         src={o.image}
                         alt=""
                         loading="lazy"
-                        className="border-border size-9 shrink-0 rounded-lg border bg-white object-contain p-1"
+                        className="border-border size-7 shrink-0 rounded-md border bg-white object-contain p-0.5"
                       />
                     )}
                     {o.swatch && (
                       <span
-                        className="border-border size-6 shrink-0 rounded-full border shadow-inner"
+                        className="border-border size-5 shrink-0 rounded-full border shadow-inner"
                         style={{ background: o.swatch }}
                       />
                     )}
                     {o.icon && (
                       <span
                         className={cn(
-                          'grid size-8 shrink-0 place-items-center rounded-lg',
+                          'grid size-7 shrink-0 place-items-center rounded-md',
                           on ? 'bg-primary/15 text-primary' : 'bg-secondary text-foreground/70',
                         )}
                       >
-                        <o.icon className="size-[18px]" />
+                        <o.icon className="size-4" />
                       </span>
                     )}
                     <span className="truncate">{o.label}</span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-2">
+                  <span className="flex shrink-0 items-center gap-1.5">
                     {o.count != null && (
-                      <span className={cn('text-xs font-semibold', on ? 'text-primary' : 'text-muted-foreground')}>
+                      <span className={cn('text-[11px] font-semibold', on ? 'text-primary' : 'text-muted-foreground')}>
                         {o.count} xe
                       </span>
                     )}
-                    {on && <Check className="text-primary size-5" />}
+                    {on && <Check className="text-primary size-4" />}
                   </span>
                 </button>
               )
