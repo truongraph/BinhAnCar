@@ -63,12 +63,18 @@ export function CarDetailPage() {
 
   /* Vào bằng link CŨ (chỉ có mã) thì thay địa chỉ trên thanh trình duyệt bằng
      bản có tên xe - không tải lại trang, không thêm một bước lùi. Nhờ vậy khách
-     copy địa chỉ đang xem là ra link đẹp, còn link cũ vẫn mở được như thường. */
+     copy địa chỉ đang xem là ra link đẹp, còn link cũ vẫn mở được như thường.
+
+     BẮT BUỘC kiểm tra `carForUrl.id === id`: bấm từ xe này sang xe khác thì địa
+     chỉ đổi NGAY, nhưng dữ liệu xe mới phải chờ tải xong - trong khoảng giữa,
+     `carForUrl` vẫn là xe CŨ. Thiếu phép kiểm tra này là địa chỉ xe mới bị ghi
+     đè bằng đường dẫn của xe cũ: trên thanh địa chỉ ghi một xe, trên màn hình
+     lại là xe khác. */
   useEffect(() => {
-    if (!carForUrl || !param) return
+    if (!carForUrl || !param || carForUrl.id !== id) return
     const nice = carPath(carForUrl)
     if (`/cars/${param}` !== nice) window.history.replaceState(null, '', nice + window.location.search)
-  }, [carForUrl, param])
+  }, [carForUrl, param, id])
 
   /* ĐIỆN THOẠI: trang xe TRƯỢT TỪ DƯỚI LÊN như một tấm thẻ, bấm X thì trượt
      xuống rồi mới rời trang. Máy tính giữ nguyên, không hoạt ảnh.

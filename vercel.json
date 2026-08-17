@@ -2,7 +2,6 @@
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
   "headers": [
     {
-      "//": "Mã JS/CSS và phông chữ đều có mã băm trong TÊN TỆP - sửa nội dung là đổi tên, nên bản cũ không bao giờ sai. Lưu đệm một năm, khỏi hỏi lại. Trước đây Vercel trả max-age=0 cho tất cả, nghĩa là khách quay lại phải hỏi lại từng tệp một (mỗi lần một vòng mạng ~150ms trên 4G).",
       "source": "/assets/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
@@ -11,12 +10,10 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
     {
-      "//": "Logo, ảnh chia sẻ, biểu tượng: tên tệp CỐ ĐỊNH nên không dám để một năm - thay ảnh mà khách vẫn thấy bản cũ thì phiền. Một ngày, kèm bảy ngày dùng tạm bản cũ trong lúc tải bản mới ngầm.",
       "source": "/(.*)\\.(webp|png|jpg|jpeg|svg|ico)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
     },
     {
-      "//": "sw.js và manifest CỐ Ý không lưu đệm: đây là hai tệp quyết định việc web tự cập nhật khi deploy bản mới. Lưu đệm chúng là khách kẹt lại bản cũ.",
       "source": "/sw.js",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
     },
