@@ -220,8 +220,15 @@ function Hero() {
                 idx === i ? 'opacity-100' : 'opacity-0',
               )}
             >
-              {/* Ảnh đầu tiên là thứ khách thấy ngay → tải sớm, ưu tiên cao */}
-              <FadeImg src={src} className="size-full object-cover" priority={idx === 0} />
+              {/* Ảnh đầu tiên là thứ khách thấy ngay → tải sớm, ưu tiên cao.
+                  Mô tả ảnh: đây là ảnh TO NHẤT trang chủ, để trống thì Google
+                  Hình ảnh không hiểu nó chụp gì. */}
+              <FadeImg
+                src={src}
+                alt={`Cho thuê xe tự lái tại TP.HCM - ${s.companyName}${total > 1 ? ` (ảnh ${idx + 1})` : ''}`}
+                className="size-full object-cover"
+                priority={idx === 0}
+              />
             </div>
           ))}
         </div>
@@ -589,6 +596,10 @@ function BlockHead({
       <Reveal delay={0.08}>
         <Link
           to={to}
+          /* Chữ trên nút phải ngắn cho vừa chỗ, nhưng "Xem tất cả" thì không nói
+             được là dẫn đi đâu - cả người đọc màn hình lẫn Google đều chịu. Ghi
+             tên đầy đủ vào nhãn để máy đọc đúng: "Xem tất cả dòng xe 4-5 chỗ". */
+          aria-label={`${linkText} ${title.toLowerCase()}`}
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold transition max-sm:px-3 max-sm:py-1.5 max-sm:text-xs',
             dark

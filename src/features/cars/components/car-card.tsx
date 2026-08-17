@@ -10,6 +10,7 @@ import { discountedPrice } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { FUEL_LABELS, TRANSMISSION_LABELS } from '../constants'
 import type { CarListItem } from '../types'
+import { carPath } from '@/features/cars/url'
 
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`
 
@@ -204,7 +205,7 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
 
   return (
     /* min-w-0: ô lưới không cho thẻ phình rộng hơn cột khi chữ dài (mobile) */
-    <Link to={`/cars/${car.id}`} replace={replaceHistory} onClick={onClick} className="block min-w-0">
+    <Link to={carPath(car)} replace={replaceHistory} onClick={onClick} className="block min-w-0">
       <Card className="group overflow-hidden transition-shadow hover:shadow-card-hover">
         {/* touch-none: trình duyệt KHÔNG tự xử lý cử chỉ chạm ở ô ảnh nữa -
             vuốt ngang đổi ảnh, kéo dọc thì mã tự cuộn trang. Nhờ vậy hết giật. */}

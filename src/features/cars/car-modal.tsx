@@ -102,6 +102,7 @@ export function CarModalProvider({ children }: { children: ReactNode }) {
                   </nav>
                   {carId && (
                     <a
+                      /* Chỉ có mã xe ở đây; mở ra trang chi tiết sẽ tự đổi địa chỉ thành bản có tên. */
                       href={`/cars/${carId}`}
                       target="_blank"
                       rel="noopener noreferrer"

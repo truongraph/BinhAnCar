@@ -438,7 +438,7 @@ export function CarDetailView({
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(carShareUrl(car.id))
+      await navigator.clipboard.writeText(carShareUrl(car))
       toast('Đã sao chép liên kết', 'success')
     } catch {
       toast('Không sao chép được liên kết', 'error')
@@ -454,7 +454,7 @@ export function CarDetailView({
   const nativeShare = async () => {
     setShareOpen(false)
     try {
-      await navigator.share({ title: carName, text: shareText, url: carShareUrl(car.id) })
+      await navigator.share({ title: carName, text: shareText, url: carShareUrl(car) })
     } catch { /* người dùng huỷ */ }
   }
 
@@ -466,7 +466,7 @@ export function CarDetailView({
       icon: s.facebookIcon
         ? <span className="border-border grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border bg-white"><img src={s.facebookIcon} alt="" className="size-full object-cover" /></span>
         : <span className="grid size-8 place-items-center rounded-full bg-[#1877F2] text-white"><Facebook className="size-4 fill-current" /></span>,
-      onClick: () => openShare(facebookShareUrl(carShareUrl(car.id))),
+      onClick: () => openShare(facebookShareUrl(carShareUrl(car))),
     },
     {
       key: 'zalo',
@@ -474,7 +474,7 @@ export function CarDetailView({
       icon: <span className="border-border grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border bg-white">
         {s.zaloIcon ? <img src={s.zaloIcon} alt="" className="size-full object-cover" /> : <ZaloLogo className="size-full" />}
       </span>,
-      onClick: () => openShare(zaloShareUrl(carShareUrl(car.id))),
+      onClick: () => openShare(zaloShareUrl(carShareUrl(car))),
     },
     ...(canNativeShare
       ? [{
@@ -695,7 +695,7 @@ export function CarDetailView({
               >
                 <img
                   src={img.url}
-                  alt=""
+                  alt={`Thuê xe ${carName} tự lái - ảnh ${i + 1}`}
                   loading="lazy"
                   decoding="async"
                   className={cn(

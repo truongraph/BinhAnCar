@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CarDetailView } from '@/features/cars/components/car-detail-view'
 import { useCar } from '@/features/cars/hooks/use-cars'
+import { carIdFromParam, carPath } from '@/features/cars/url'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useSettings } from '@/store/settings'
 import { usePageMeta, useJsonLd } from '@/hooks/use-page-meta'
@@ -53,9 +54,21 @@ function CarMeta({ carId }: { carId: string }) {
 }
 
 export function CarDetailPage() {
-  const { id } = useParams()
+  const { id: param } = useParams()
   const navigate = useNavigate()
   const isMobile = useIsMobile(1023)
+  // Địa chỉ giờ có dạng "toyota-camry-2020-<mã>"; link cũ chỉ có mã cũng nhận.
+  const id = carIdFromParam(param)
+  const { data: carForUrl } = useCar(id)
+
+  /* Vào bằng link CŨ (chỉ có mã) thì thay địa chỉ trên thanh trình duyệt bằng
+     bản có tên xe - không tải lại trang, không thêm một bước lùi. Nhờ vậy khách
+     copy địa chỉ đang xem là ra link đẹp, còn link cũ vẫn mở được như thường. */
+  useEffect(() => {
+    if (!carForUrl || !param) return
+    const nice = carPath(carForUrl)
+    if (`/cars/${param}` !== nice) window.history.replaceState(null, '', nice + window.location.search)
+  }, [carForUrl, param])
 
   /* ĐIỆN THOẠI: trang xe TRƯỢT TỪ DƯỚI LÊN như một tấm thẻ, bấm X thì trượt
      xuống rồi mới rời trang. Máy tính giữ nguyên, không hoạt ảnh.

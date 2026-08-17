@@ -186,6 +186,31 @@ const orgNode = (origin: string, biz: Biz = {}) => {
   }
 }
 
+/* =====================================================================
+   ĐỊA CHỈ TRANG XE CÓ TÊN XE
+   ---------------------------------------------------------------------
+   /cars/toyota-camry-2020-c00cbfe1-0332-45df-b577-333b87128c50
+         └────── phần tên ──────┘└──────────── mã xe ────────────┘
+   Mã xe luôn ở CUỐI nên link cũ (chỉ có mã) vẫn tra ra đúng xe. Bản dựng phía
+   máy chủ phải khớp y hệt bản chạy trong trình duyệt (src/features/cars/url.ts),
+   nếu không thẻ canonical sẽ trỏ sang một địa chỉ khác với địa chỉ đang mở.
+   ===================================================================== */
+const UUID_AT_END = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+const carIdFromParam = (p: string) => UUID_AT_END.exec(p)?.[1] ?? p
+const slugify = (s: string) =>
+  (s ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+const carPath = (id: string, nameParts: (string | number | null | undefined)[]) => {
+  const name = slugify(nameParts.filter(Boolean).join(' '))
+  return name ? `/cars/${name}-${id}` : `/cars/${id}`
+}
+
 const TRANS_LABEL: Record<string, string> = { AUTOMATIC: 'Số Tự Động', MANUAL: 'Số Sàn' }
 const FUEL_LABEL: Record<string, string> = { GASOLINE: 'Xăng', DIESEL: 'Dầu', ELECTRIC: 'Điện', HYBRID: 'Hybrid' }
 
@@ -235,10 +260,11 @@ const PAGES: Record<string, { title: string; desc: string }> = {
 }
 
 /** Thẻ cho một chiếc xe: tên đầy đủ + thông số chính + giá thuê. */
-async function carMeta(id: string, origin: string): Promise<Meta | null> {
+async function carMeta(param: string, origin: string): Promise<Meta | null> {
+  const id = carIdFromParam(param)
   const row = (await sb(
     `cars?id=eq.${encodeURIComponent(id)}&select=name,year,seats,daily_price,price_note,transmission,fuel,` +
-    `discount,discount_type,` +
+    `discount,discount_type,rating_avg,rating_count,` +
     `brand:brands(name),model:car_models(name),vehicleType:vehicle_types(name),images:car_images(url,is_cover,sort_no)`,
   )) as any
   if (!row) return null
@@ -290,12 +316,18 @@ async function carMeta(id: string, origin: string): Promise<Meta | null> {
     `Thuê xe tự lái tại TP.HCM${specs ? ` · ${specs}` : ''}. ` +
     `Giao xe tận nơi, thủ tục nhanh gọn, hợp đồng minh bạch. Đặt xe ngay tại ${SITE_NAME}.`,
   )
+  /* Địa chỉ CHUẨN của trang xe là bản có tên. Vào bằng link cũ (chỉ có mã) thì
+     thẻ này chỉ cho Google biết nên gộp về bản nào - khỏi bị tính thành hai
+     trang trùng nội dung. */
+  const path = carPath(id, [row.brand?.name, row.model?.name, row.name, row.year])
+
   return {
     title,
     ogTitle,
     desc,
     image: imgs[0]?.url ?? '',
     type: 'product',
+    canonical: `${origin}${path}`,
     // Product + giá thuê: Google có thể hiện thẳng giá ngay trên kết quả tìm kiếm.
     jsonLd: {
       '@context': 'https://schema.org',
@@ -315,8 +347,23 @@ async function carMeta(id: string, origin: string): Promise<Meta | null> {
                   price: String(Math.round(Number(row.daily_price))),
                   priceCurrency: 'VND',
                   availability: 'https://schema.org/InStock',
-                  url: `${origin}/cars/${id}`,
+                  url: `${origin}${path}`,
                   seller: { '@id': `${origin}/#organization` },
+                },
+              }
+            : {}),
+          /* ĐIỂM SAO trong kết quả tìm kiếm - chỉ khai khi xe có đánh giá THẬT
+             của khách (đúng những đánh giá đang hiện trên trang). Khai khống
+             hoặc khai khi chưa có lượt nào là vi phạm chính sách của Google,
+             nhẹ thì bị bỏ qua, nặng thì mất luôn quyền hiện kết quả nổi bật. */
+          ...(Number(row.rating_count) > 0 && Number(row.rating_avg) > 0
+            ? {
+                aggregateRating: {
+                  '@type': 'AggregateRating',
+                  ratingValue: String(Number(row.rating_avg).toFixed(1)),
+                  reviewCount: String(Math.round(Number(row.rating_count))),
+                  bestRating: '5',
+                  worstRating: '1',
                 },
               }
             : {}),
@@ -324,7 +371,7 @@ async function carMeta(id: string, origin: string): Promise<Meta | null> {
         crumbs(origin, [
           { name: 'Trang chủ', path: '/' },
           { name: 'Kho xe', path: '/search' },
-          { name, path: `/cars/${id}` },
+          { name, path },
         ]),
       ],
     },
@@ -339,7 +386,10 @@ async function postMeta(type: 'news' | 'service', slug: string, origin: string):
   )) as any
   if (!row) return null
   const title = trim(row.seo_title || `${row.title} - ${SITE_NAME}`, 95)
-  const desc = trim(row.seo_description || row.excerpt || `${row.title} - ${SITE_NAME}`)
+  /* 160 ký tự: Google cắt đoạn mô tả quanh mốc này, dài hơn thì phần đuôi chỉ
+     hiện ra dấu "…" chứ không ai đọc được. Mô tả ngắn của bài thường dài hơn
+     nên cắt lại cho gọn. */
+  const desc = trim(row.seo_description || row.excerpt || `${row.title} - ${SITE_NAME}`, 160)
   return {
     title,
     desc,

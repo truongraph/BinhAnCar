@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { fetchPostBySlug, fetchPublishedPosts, type Post, type PostType } from '@/features/content/api'
 import { useSearchCars } from '@/features/cars/hooks/use-cars'
 import type { CarListItem } from '@/features/cars/types'
+import { carPath } from '@/features/cars/url'
 import { TRANSMISSION_LABELS } from '@/features/cars/constants'
 import { formatPrice } from '@/lib/format'
 import { usePageMeta } from '@/hooks/use-page-meta'
@@ -217,10 +218,10 @@ function SideBox({ title, icon: Icon = Newspaper, children }: { title: string; i
 function CarRow({ car }: { car: CarListItem }) {
   const name = [car.brand, car.model, car.year].filter(Boolean).join(' ')
   return (
-    <Link to={`/cars/${car.id}`} className="group hover:bg-secondary/40 flex gap-3 py-2.5 transition-colors first:pt-0 last:pb-0">
+    <Link to={carPath(car)} className="group hover:bg-secondary/40 flex gap-3 py-2.5 transition-colors first:pt-0 last:pb-0">
       <div className="bg-muted aspect-[4/3] w-[4.5rem] shrink-0 overflow-hidden rounded-lg">
         {car.coverImage
-          ? <img src={car.coverImage} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+          ? <img src={car.coverImage} alt={`Thuê xe ${name} tự lái`} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
           : <div className="text-muted-foreground/40 grid h-full place-items-center"><Car className="size-4" /></div>}
       </div>
       <div className="min-w-0 flex-1">

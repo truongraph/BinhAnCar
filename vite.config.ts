@@ -42,6 +42,24 @@ function sitemapPlugin(env: Record<string, string>): Plugin {
         return res.ok ? ((await res.json()) as T[]) : []
       }
 
+      /* Đường dẫn trang xe có TÊN XE ở trước mã (xem src/features/cars/url.ts).
+         Ba nơi phải dựng ra chuỗi giống hệt nhau - website, middleware và
+         sitemap - nếu lệch thì sitemap khai một địa chỉ mà canonical trỏ chỗ
+         khác, Google coi như hai trang trùng nội dung. */
+      const slugify = (s: string) =>
+        (s ?? '')
+          .normalize('NFD')
+          .replace(/[̀-ͯ]/g, '')
+          .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 60)
+      const carPath = (c: { id: string; brand?: { name?: string }; model?: { name?: string }; name?: string; year?: number }) => {
+        const name = slugify([c.brand?.name, c.model?.name, c.name, c.year].filter(Boolean).join(' '))
+        return name ? `/cars/${name}-${c.id}` : `/cars/${c.id}`
+      }
+
       type Entry = { path: string; freq: string; prio: string; lastmod?: string; images?: string[] }
       let dynamic: Entry[] = []
       let facets: Entry[] = []
@@ -51,8 +69,8 @@ function sitemapPlugin(env: Record<string, string>): Plugin {
              xuất hiện sau khi mã JS chạy, nên Google rất khó tự tìm ra. Khai báo
              thẳng trong sitemap là cách chắc ăn nhất để ảnh vào chỉ mục - đây
              chính là tấm ảnh nhỏ hiện bên phải kết quả tìm kiếm. */
-          rest<{ id: string; updated_at?: string; brand_id?: string; vehicle_type_id?: string; seats?: number; transmission?: string; fuel?: string; images?: { url: string; is_cover: boolean; sort_no: number }[] }>(
-            'cars?select=id,updated_at,brand_id,vehicle_type_id,seats,transmission,fuel,images:car_images(url,is_cover,sort_no)&status=eq.AVAILABLE&limit=2000',
+          rest<{ id: string; name?: string; year?: number; updated_at?: string; brand_id?: string; vehicle_type_id?: string; seats?: number; transmission?: string; fuel?: string; brand?: { name?: string }; model?: { name?: string }; images?: { url: string; is_cover: boolean; sort_no: number }[] }>(
+            'cars?select=id,name,year,updated_at,brand_id,vehicle_type_id,seats,transmission,fuel,brand:brands(name),model:car_models(name),images:car_images(url,is_cover,sort_no)&status=eq.AVAILABLE&limit=2000',
           ),
           // Bài viết & dịch vụ trước đây KHÔNG có trong sitemap - Google phải tự
           // mò ra, vào chỉ mục rất chậm. Giờ khai báo đủ, kèm ngày cập nhật.
@@ -70,7 +88,7 @@ function sitemapPlugin(env: Record<string, string>): Plugin {
             .slice(0, 5)
 
         dynamic = [
-          ...cars.map((c) => ({ path: `/cars/${c.id}`, freq: 'weekly', prio: '0.8', lastmod: c.updated_at, images: carImages(c) })),
+          ...cars.map((c) => ({ path: carPath(c), freq: 'weekly', prio: '0.8', lastmod: c.updated_at, images: carImages(c) })),
           ...posts
             .filter((p) => p.type === 'news' || p.type === 'service')
             .map((p) => ({

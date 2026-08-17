@@ -9,6 +9,7 @@ import type { CarListItem } from '@/features/cars/types'
 import { useFavoriteIds } from '@/features/favorites/favorite-button'
 import { useFavorites } from '@/store/favorites'
 import { cn } from '@/lib/utils'
+import { carPath } from '@/features/cars/url'
 
 function FavoriteCard({ car }: { car: CarListItem }) {
   const toggle = useFavorites((s) => s.toggle)
@@ -18,7 +19,7 @@ function FavoriteCard({ car }: { car: CarListItem }) {
     <Card className="overflow-hidden p-0 transition hover:shadow-md">
       <div className="flex">
         {/* Ảnh */}
-        <Link to={`/cars/${car.id}`} className="bg-muted relative aspect-[4/3] w-28 shrink-0 overflow-hidden sm:w-44">
+        <Link to={carPath(car)} className="bg-muted relative aspect-[4/3] w-28 shrink-0 overflow-hidden sm:w-44">
           {car.coverImage ? (
             <img src={car.coverImage} alt={`${car.brand} ${car.model}`} className="h-full w-full object-cover" />
           ) : (
@@ -28,7 +29,7 @@ function FavoriteCard({ car }: { car: CarListItem }) {
 
         {/* Nội dung */}
         <div className="min-w-0 flex-1 p-3 sm:p-4">
-          <Link to={`/cars/${car.id}`} className="hover:text-primary block">
+          <Link to={carPath(car)} className="hover:text-primary block">
             <h3 className="truncate text-sm font-bold uppercase sm:text-base">
               {[car.brand, car.model, car.version, car.year].filter(Boolean).join(' ')}
             </h3>
@@ -60,7 +61,7 @@ function FavoriteCard({ car }: { car: CarListItem }) {
         >
           <HeartOff className="size-4" /> Bỏ thích
         </Button>
-        <Link to={`/cars/${car.id}`} className={cn(buttonVariants({ size: 'sm' }), 'flex-1')}>Xem chi tiết</Link>
+        <Link to={carPath(car)} className={cn(buttonVariants({ size: 'sm' }), 'flex-1')}>Xem chi tiết</Link>
       </div>
     </Card>
   )

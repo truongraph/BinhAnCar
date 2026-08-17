@@ -1,3 +1,4 @@
+import { carPath, type CarNameParts } from '@/features/cars/url'
 /**
  * Link chia sẻ 1 xe - LUÔN là link thật của website.
  *
@@ -11,8 +12,9 @@
  * chính đường dẫn /cars/:id nên chia sẻ link thật là đủ - đẹp hơn và nhanh hơn.
  * (Edge Function share-car giờ thành thừa, xoá lúc nào cũng được.)
  */
-export function carShareUrl(carId: string): string {
-  return `${window.location.origin}/cars/${carId}`
+export function carShareUrl(car: CarNameParts | string): string {
+  const path = typeof car === 'string' ? `/cars/${car}` : carPath(car)
+  return `${window.location.origin}${path}`
 }
 
 /** Link chia sẻ lên Facebook. */
