@@ -82,7 +82,7 @@ export function HomePage() {
       <Brands />
       <MpvSlidingDoor />
       {/* Xe sang = giá thuê từ 1.700.000đ/ngày trở lên; xe 4 chỗ lên trước,
-          trong mỗi nhóm thì xe đắt nhất đứng đầu. */}
+          trong mỗi nhóm thì xe đắt nhất đứng đầu. Xe chưa có giá xếp xuống cuối. */}
       <CarBlock
         eyebrow="Hạng sang"
         title="Dòng xe sang"
@@ -91,7 +91,10 @@ export function HomePage() {
         query={{ minPrice: '1700000' }}
         pick="expensive"
         preferSeats={4}
-        noPrice="first"
+        noPrice="last"
+        /* Hai hàng: kho đang có 8 xe từ 1,7tr trở lên, để 4 ô thì mấy xe báo giá
+           "Liên hệ" bị đẩy khỏi khối luôn chứ không phải xuống cuối. */
+        limit={8}
       />
       <NewsSection />
     </div>
@@ -455,11 +458,48 @@ function AboutSection() {
  */
 type Pick = 'newest' | 'random' | 'cheapFirst' | 'expensive'
 
+/* =====================================================================
+   BỐC XE NGẪU NHIÊN NHƯNG CỐ ĐỊNH TRONG NGÀY
+   ---------------------------------------------------------------------
+   Trước đây mỗi lần mở trang là xáo lại từ đầu: khách bấm vào một xe, bấm quay
+   lại thì khối xe đã đổi hết, không tìm lại được chiếc vừa xem. Nay lấy NGÀY
+   làm hạt giống nên suốt cả ngày ai vào cũng thấy đúng một thứ tự, qua ngày mới
+   đổi - kho xe vẫn luân phiên mà không rối mắt người đang xem.
+
+   Ngày tính theo giờ Việt Nam, không theo giờ máy khách: để khách ở đâu cũng
+   thấy chung một "danh sách hôm nay", và mốc đổi rơi vào 0h ở Việt Nam.
+   ===================================================================== */
+function dayKey(): string {
+  try {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
+  } catch {
+    return new Date().toISOString().slice(0, 10)
+  }
+}
+
+/** Bộ sinh số giả ngẫu nhiên có hạt giống (mulberry32) - cùng hạt thì cùng dãy số. */
+function seededRandom(seedText: string): () => number {
+  // Băm FNV-1a: đổi chuỗi thành một số 32 bit.
+  let h = 2166136261
+  for (let i = 0; i < seedText.length; i++) {
+    h ^= seedText.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  let a = h >>> 0
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
 /** Xáo trộn có trọng số: xe giá cao thì trọng số nhỏ nên ít khi được bốc. */
-function weightedShuffle<T>(items: T[], weight: (x: T) => number): T[] {
+function weightedShuffle<T>(items: T[], weight: (x: T) => number, rand: () => number): T[] {
   // Mẹo "exponential sort": khoá = -ln(U)/w, khoá nhỏ đứng trước.
   return items
-    .map((x) => ({ x, k: -Math.log(Math.random() || 1e-9) / Math.max(weight(x), 1e-9) }))
+    .map((x) => ({ x, k: -Math.log(rand() || 1e-9) / Math.max(weight(x), 1e-9) }))
     .sort((a, b) => a.k - b.k)
     .map((e) => e.x)
 }
@@ -474,8 +514,8 @@ function useCategoryCars(
   pick: Pick = 'newest',
   preferSeats?: number,
   excludeTypeId?: string,
-  /** 'exclude' = bỏ xe chưa đặt giá; 'first' = xếp chúng lên đầu (khối xe sang). */
-  noPrice: 'exclude' | 'first' = 'exclude',
+  /** 'exclude' = bỏ hẳn xe chưa đặt giá; 'last' = vẫn hiện nhưng xếp xuống cuối. */
+  noPrice: 'exclude' | 'last' = 'exclude',
 ): CarListItem[] {
   const [cars, setCars] = useState<CarListItem[]>([])
   // Khoá theo nội dung bộ lọc để không nạp lại mỗi lần render.
@@ -497,19 +537,28 @@ function useCategoryCars(
           sort: pick === 'expensive' ? 'price_desc' : 'newest',
         }).map(mapListItem)
 
-        if (pick === 'random') list = weightedShuffle(list, () => 1)
+        /* Hạt giống gồm NGÀY + bộ lọc của khối: cùng ngày thì thứ tự y nguyên,
+           nhưng mỗi khối vẫn bốc ra một danh sách khác nhau. */
+        const rand = seededRandom(`${dayKey()}|${key}`)
+        if (pick === 'random') list = weightedShuffle(list, () => 1, rand)
         // Giá càng cao trọng số càng nhỏ → xe đắt hiếm khi lọt vào khối.
-        else if (pick === 'cheapFirst') list = weightedShuffle(list, (c) => 1 / Math.max(c.dailyPrice ?? 1, 1))
+        else if (pick === 'cheapFirst') list = weightedShuffle(list, (c) => 1 / Math.max(c.dailyPrice ?? 1, 1), rand)
 
         // Ưu tiên số chỗ: tách hai nhóm rồi nối lại, thứ tự trong nhóm không đổi.
         if (preferSeats != null) {
           list = [...list.filter((c) => c.seats === preferSeats), ...list.filter((c) => c.seats !== preferSeats)]
         }
 
-        // Khối xe sang: xe báo giá "Liên hệ" cũng là hàng cao cấp → luôn đứng
-        // đầu khối, xếp sau bước ưu tiên số chỗ để chắc chắn không bị đẩy ra.
-        if (noPrice === 'first') {
-          list = [...base.filter((c) => !hasPrice(c)).map(mapListItem), ...list]
+        /* Xe chưa đặt giá ("Liên hệ") vẫn được hiện nhưng xuống CUỐI khối: khách
+           lướt qua thấy giá trước, xe phải hỏi giá để sau cùng.
+
+           Phải CHỪA SẴN chỗ cho chúng chứ không chỉ nối vào đuôi rồi cắt: khối
+           xe sang có 8 ô mà kho đang có đúng 8 xe đã báo giá, nối vào đuôi thì
+           cắt xong chẳng còn chiếc "Liên hệ" nào - thành ra biến mất chứ không
+           phải xếp cuối. */
+        if (noPrice === 'last') {
+          const tail = base.filter((c) => !hasPrice(c)).map(mapListItem)
+          if (tail.length) list = [...list.slice(0, Math.max(1, limit - tail.length)), ...tail]
         }
 
         setCars(list.slice(0, limit))
@@ -573,8 +622,8 @@ function CarBlock({
   preferSeats?: number
   /** Bỏ hẳn một loại xe khỏi khối (tránh trùng với khối khác). */
   excludeTypeId?: string
-  /** Xe chưa đặt giá ("Liên hệ"): bỏ qua, hay xếp lên đầu (khối xe sang). */
-  noPrice?: 'exclude' | 'first'
+  /** Xe chưa đặt giá ("Liên hệ"): bỏ hẳn, hay vẫn hiện nhưng xếp xuống cuối. */
+  noPrice?: 'exclude' | 'last'
 }) {
   const cars = useCategoryCars(query, limit, pick, preferSeats, excludeTypeId, noPrice)
   if (!cars.length) return null
