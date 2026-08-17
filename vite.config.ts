@@ -42,22 +42,35 @@ function sitemapPlugin(env: Record<string, string>): Plugin {
         return res.ok ? ((await res.json()) as T[]) : []
       }
 
-      type Entry = { path: string; freq: string; prio: string; lastmod?: string }
+      type Entry = { path: string; freq: string; prio: string; lastmod?: string; images?: string[] }
       let dynamic: Entry[] = []
       let facets: Entry[] = []
       try {
         const [cars, posts] = await Promise.all([
-          rest<{ id: string; updated_at?: string; brand_id?: string; vehicle_type_id?: string; seats?: number; transmission?: string; fuel?: string }>(
-            'cars?select=id,updated_at,brand_id,vehicle_type_id,seats,transmission,fuel&status=eq.AVAILABLE&limit=2000',
+          /* Kéo luôn ảnh xe: ảnh nằm trên tên miền khác (img.binhancar.vn) và chỉ
+             xuất hiện sau khi mã JS chạy, nên Google rất khó tự tìm ra. Khai báo
+             thẳng trong sitemap là cách chắc ăn nhất để ảnh vào chỉ mục - đây
+             chính là tấm ảnh nhỏ hiện bên phải kết quả tìm kiếm. */
+          rest<{ id: string; updated_at?: string; brand_id?: string; vehicle_type_id?: string; seats?: number; transmission?: string; fuel?: string; images?: { url: string; is_cover: boolean; sort_no: number }[] }>(
+            'cars?select=id,updated_at,brand_id,vehicle_type_id,seats,transmission,fuel,images:car_images(url,is_cover,sort_no)&status=eq.AVAILABLE&limit=2000',
           ),
           // Bài viết & dịch vụ trước đây KHÔNG có trong sitemap - Google phải tự
           // mò ra, vào chỉ mục rất chậm. Giờ khai báo đủ, kèm ngày cập nhật.
-          rest<{ slug: string; type: string; updated_at?: string; published_at?: string }>(
-            'posts?select=slug,type,updated_at,published_at&published=eq.true&limit=2000',
+          rest<{ slug: string; type: string; updated_at?: string; published_at?: string; cover_url?: string }>(
+            'posts?select=slug,type,updated_at,published_at,cover_url&published=eq.true&limit=2000',
           ),
         ])
+        // Ảnh bìa lên trước, phần còn lại theo thứ tự sắp xếp; tối đa 5 ảnh mỗi xe.
+        const carImages = (c: (typeof cars)[number]) =>
+          (c.images ?? [])
+            .slice()
+            .sort((a, b) => (b.is_cover ? 1 : 0) - (a.is_cover ? 1 : 0) || (a.sort_no ?? 0) - (b.sort_no ?? 0))
+            .map((i) => i.url)
+            .filter(Boolean)
+            .slice(0, 5)
+
         dynamic = [
-          ...cars.map((c) => ({ path: `/cars/${c.id}`, freq: 'weekly', prio: '0.8', lastmod: c.updated_at })),
+          ...cars.map((c) => ({ path: `/cars/${c.id}`, freq: 'weekly', prio: '0.8', lastmod: c.updated_at, images: carImages(c) })),
           ...posts
             .filter((p) => p.type === 'news' || p.type === 'service')
             .map((p) => ({
@@ -65,6 +78,7 @@ function sitemapPlugin(env: Record<string, string>): Plugin {
               freq: p.type === 'news' ? 'monthly' : 'yearly',
               prio: p.type === 'news' ? '0.7' : '0.8',
               lastmod: p.updated_at ?? p.published_at,
+              images: p.cover_url ? [p.cover_url] : [],
             })),
         ]
         /* Trang lọc theo MỘT tiêu chí (hãng xe, loại xe, số chỗ, truyền động,
@@ -94,12 +108,19 @@ function sitemapPlugin(env: Record<string, string>): Plugin {
         console.warn('[sitemap] không lấy được dữ liệu, dùng sitemap tĩnh:', (e as Error).message)
       }
 
-      const toUrl = (e: Entry) =>
-        `  <url>\n    <loc>${base}${e.path}</loc>\n` +
-        (e.lastmod ? `    <lastmod>${String(e.lastmod).slice(0, 10)}</lastmod>\n` : '') +
-        `    <changefreq>${e.freq}</changefreq>\n    <priority>${e.prio}</priority>\n  </url>`
+      const xmlEsc = (s: string) =>
+        s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...staticPaths, ...facets, ...dynamic].map(toUrl).join('\n')}\n</urlset>\n`
+      const toUrl = (e: Entry) =>
+        `  <url>\n    <loc>${xmlEsc(base + e.path)}</loc>\n` +
+        (e.lastmod ? `    <lastmod>${String(e.lastmod).slice(0, 10)}</lastmod>\n` : '') +
+        `    <changefreq>${e.freq}</changefreq>\n    <priority>${e.prio}</priority>\n` +
+        (e.images ?? []).map((u) => `    <image:image>\n      <image:loc>${xmlEsc(u)}</image:loc>\n    </image:image>\n`).join('') +
+        `  </url>`
+
+      const all = [...staticPaths, ...facets, ...dynamic]
+      const imgCount = all.reduce((n, e) => n + ((e as Entry).images?.length ?? 0), 0)
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${all.map(toUrl).join('\n')}\n</urlset>\n`
       /* robots.txt phải trỏ đúng tên miền ĐANG chạy. File tĩnh trong /public ghi
          cứng binhancar.vn, mà web đang ở vercel.app → Google tải sitemap không
          được. Sinh lại theo VITE_SITE_URL cho khớp. */
@@ -121,7 +142,7 @@ function sitemapPlugin(env: Record<string, string>): Plugin {
         const posts = dynamic.length - dynamic.filter((d) => d.path.startsWith('/cars/')).length
         console.log(
           `[sitemap] đã ghi dist/sitemap.xml - ${staticPaths.length} trang + ${dynamic.length - posts} xe` +
-          ` + ${posts} bài viết/dịch vụ + ${facets.length} trang lọc`,
+          ` + ${posts} bài viết/dịch vụ + ${facets.length} trang lọc + ${imgCount} ảnh`,
         )
       } catch (e) {
         console.warn('[sitemap] không ghi được file:', (e as Error).message)

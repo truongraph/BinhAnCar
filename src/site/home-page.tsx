@@ -40,6 +40,14 @@ export function HomePage() {
 
   return (
     <div className="bg-white">
+      {/* TIÊU ĐỀ CHÍNH (H1) - trang chủ trước đây KHÔNG có thẻ H1 nào, Google không
+          biết trang này nói về cái gì nên rất khó lên top theo từ khoá. Phần đầu
+          trang là ảnh banner (chữ nằm trong ảnh, máy không đọc được) nên đặt H1
+          dạng chỉ-đọc-cho-máy: nội dung đúng y chữ in trên banner, không phải
+          nhồi từ khoá giấu mặt. */}
+      <h1 className="sr-only">
+        Cho thuê xe tự lái tại TP.HCM - {s.companyName}
+      </h1>
       {/* banner → 3 dịch vụ → giới thiệu → cam kết → hãng xe → các dòng xe → tin tức */}
       {/* Nền navy đậm ở trên nhạt dần xuống trắng - nối thẳng với dải logo phía
           trên (điện thoại), khung banner nổi lên giữa vùng chuyển sắc này. */}

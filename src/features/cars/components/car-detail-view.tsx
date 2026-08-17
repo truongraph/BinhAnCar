@@ -584,7 +584,9 @@ export function CarDetailView({
                   >
                     <img
                       src={img.url}
-                      alt={i === 0 ? `${car.brand} ${car.model}` : ''}
+                      /* Ảnh nào cũng có mô tả: Google Hình ảnh xếp hạng theo dòng
+                         này, để trống là mất luôn một cửa vào website. */
+                      alt={`Thuê xe ${carName} tự lái tại TP.HCM${i === 0 ? '' : ` - ảnh ${i + 1}`}`}
                       loading={i === 0 ? 'eager' : 'lazy'}
                       decoding="async"
                       className="h-full w-full object-cover"

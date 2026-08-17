@@ -81,6 +81,38 @@ type Meta = {
   canonical?: string
 }
 
+/**
+ * ĐƯỜNG DẪN PHÂN CẤP (breadcrumb).
+ * Google hay thay dòng địa chỉ dài loằng ngoằng trong kết quả tìm kiếm bằng
+ * "binhancar.vn › Kho xe › Toyota Vios 2023" - nhìn gọn, rõ trang này nằm ở đâu
+ * và người ta bấm vào nhiều hơn. Muốn vậy phải khai báo đúng khối này.
+ */
+const crumbs = (origin: string, items: { name: string; path: string }[]) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map((it, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name: it.name,
+    item: `${origin}${it.path}`,
+  })),
+})
+
+/**
+ * Khối nhận diện doanh nghiệp, khai báo giống hệt nhau ở MỌI trang và cùng một
+ * `@id`. Nhờ vậy Google gom hết về một pháp nhân duy nhất thay vì tưởng mỗi
+ * trang là một công ty khác nhau - đây là thứ quyết định việc hiện đúng TÊN
+ * THƯƠNG HIỆU (thay vì tên miền) và logo cạnh kết quả tìm kiếm.
+ */
+const orgNode = (origin: string) => ({
+  '@type': 'Organization',
+  '@id': `${origin}/#organization`,
+  name: SITE_NAME,
+  url: `${origin}/`,
+  logo: { '@type': 'ImageObject', url: `${origin}/logongang.png` },
+  image: `${origin}/nen.png`,
+  areaServed: { '@type': 'City', name: 'Thành phố Hồ Chí Minh' },
+})
+
 const TRANS_LABEL: Record<string, string> = { AUTOMATIC: 'Số Tự Động', MANUAL: 'Số Sàn' }
 const FUEL_LABEL: Record<string, string> = { GASOLINE: 'Xăng', DIESEL: 'Dầu', ELECTRIC: 'Điện', HYBRID: 'Hybrid' }
 
@@ -129,7 +161,7 @@ const PAGES: Record<string, { title: string; desc: string }> = {
 }
 
 /** Thẻ cho một chiếc xe: tên đầy đủ + thông số chính + giá thuê. */
-async function carMeta(id: string): Promise<Meta | null> {
+async function carMeta(id: string, origin: string): Promise<Meta | null> {
   const row = (await sb(
     `cars?id=eq.${encodeURIComponent(id)}&select=name,year,seats,daily_price,price_note,transmission,fuel,` +
     `discount,discount_type,` +
@@ -193,28 +225,41 @@ async function carMeta(id: string): Promise<Meta | null> {
     // Product + giá thuê: Google có thể hiện thẳng giá ngay trên kết quả tìm kiếm.
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': 'Product',
-      name,
-      description: desc,
-      ...(imgs[0]?.url ? { image: imgs[0].url } : {}),
-      ...(row.brand?.name ? { brand: { '@type': 'Brand', name: row.brand.name } } : {}),
-      ...(row.daily_price
-        ? {
-            offers: {
-              '@type': 'Offer',
-              price: String(Math.round(Number(row.daily_price))),
-              priceCurrency: 'VND',
-              availability: 'https://schema.org/InStock',
-              seller: { '@type': 'Organization', name: SITE_NAME },
-            },
-          }
-        : {}),
+      '@graph': [
+        {
+          '@type': 'Product',
+          name,
+          description: desc,
+          /* Khai báo HẾT ảnh của xe (tối đa 6): tấm ảnh nhỏ cạnh kết quả tìm kiếm
+             được Google chọn từ đây, càng nhiều lựa chọn càng dễ có ảnh đẹp. */
+          ...(imgs.length ? { image: imgs.slice(0, 6).map((i) => i.url) } : {}),
+          ...(row.brand?.name ? { brand: { '@type': 'Brand', name: row.brand.name } } : {}),
+          ...(row.daily_price
+            ? {
+                offers: {
+                  '@type': 'Offer',
+                  price: String(Math.round(Number(row.daily_price))),
+                  priceCurrency: 'VND',
+                  availability: 'https://schema.org/InStock',
+                  url: `${origin}/cars/${id}`,
+                  seller: { '@id': `${origin}/#organization` },
+                },
+              }
+            : {}),
+        },
+        crumbs(origin, [
+          { name: 'Trang chủ', path: '/' },
+          { name: 'Kho xe', path: '/search' },
+          { name, path: `/cars/${id}` },
+        ]),
+        orgNode(origin),
+      ],
     },
   }
 }
 
 /** Thẻ cho bài viết / dịch vụ: ưu tiên tiêu đề & mô tả SEO nếu admin đã nhập. */
-async function postMeta(type: 'news' | 'service', slug: string): Promise<Meta | null> {
+async function postMeta(type: 'news' | 'service', slug: string, origin: string): Promise<Meta | null> {
   const row = (await sb(
     `posts?type=eq.${type}&slug=eq.${encodeURIComponent(slug)}&published=eq.true` +
     `&select=title,excerpt,cover_url,seo_title,seo_description,published_at,updated_at`,
@@ -229,17 +274,28 @@ async function postMeta(type: 'news' | 'service', slug: string): Promise<Meta | 
     type: 'article',
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': type === 'news' ? 'NewsArticle' : 'Service',
-      headline: trim(row.title, 110),
-      name: row.title,
-      description: desc,
-      ...(row.cover_url ? { image: row.cover_url } : {}),
-      ...(row.published_at ? { datePublished: row.published_at } : {}),
-      ...(row.updated_at ? { dateModified: row.updated_at } : {}),
-      ...(type === 'news'
-        ? { author: { '@type': 'Organization', name: SITE_NAME } }
-        : { provider: { '@type': 'Organization', name: SITE_NAME }, areaServed: 'Thành phố Hồ Chí Minh' }),
-      publisher: { '@type': 'Organization', name: SITE_NAME },
+      '@graph': [
+        {
+          '@type': type === 'news' ? 'NewsArticle' : 'Service',
+          headline: trim(row.title, 110),
+          name: row.title,
+          description: desc,
+          mainEntityOfPage: `${origin}/${type === 'news' ? 'tin-tuc' : 'dich-vu'}/${slug}`,
+          ...(row.cover_url ? { image: row.cover_url } : {}),
+          ...(row.published_at ? { datePublished: row.published_at } : {}),
+          ...(row.updated_at ? { dateModified: row.updated_at } : {}),
+          ...(type === 'news'
+            ? { author: { '@id': `${origin}/#organization` } }
+            : { provider: { '@id': `${origin}/#organization` }, areaServed: 'Thành phố Hồ Chí Minh' }),
+          publisher: { '@id': `${origin}/#organization` },
+        },
+        crumbs(origin, [
+          { name: 'Trang chủ', path: '/' },
+          { name: type === 'news' ? 'Tin tức' : 'Dịch vụ', path: type === 'news' ? '/tin-tuc' : '/dich-vu' },
+          { name: row.title, path: `/${type === 'news' ? 'tin-tuc' : 'dich-vu'}/${slug}` },
+        ]),
+        orgNode(origin),
+      ],
     },
   }
 }
@@ -434,9 +490,9 @@ export default async function middleware(req: Request) {
 
   let meta: Meta | null = null
   let m: RegExpMatchArray | null
-  if ((m = path.match(/^\/cars\/([^/]+)$/))) meta = await carMeta(decodeURIComponent(m[1]))
-  else if ((m = path.match(/^\/tin-tuc\/([^/]+)$/))) meta = await postMeta('news', decodeURIComponent(m[1]))
-  else if ((m = path.match(/^\/dich-vu\/([^/]+)$/))) meta = await postMeta('service', decodeURIComponent(m[1]))
+  if ((m = path.match(/^\/cars\/([^/]+)$/))) meta = await carMeta(decodeURIComponent(m[1]), url.origin)
+  else if ((m = path.match(/^\/tin-tuc\/([^/]+)$/))) meta = await postMeta('news', decodeURIComponent(m[1]), url.origin)
+  else if ((m = path.match(/^\/dich-vu\/([^/]+)$/))) meta = await postMeta('service', decodeURIComponent(m[1]), url.origin)
   else if (path === '/search') meta = await searchMeta(url.searchParams, url.origin)
 
   if (!meta && PAGES[path]) {
@@ -446,21 +502,40 @@ export default async function middleware(req: Request) {
       desc: p.desc,
       image: `${url.origin}/nen.png`,
       type: 'website',
-      // Trang chủ khai báo thêm ô tìm kiếm để Google có thể hiện ngay dưới kết quả.
+      /* Trang chủ: khai báo TÊN WEBSITE (để kết quả tìm kiếm hiện "Bình An Car"
+         chứ không phải "binhancar.vn"), ô tìm kiếm, và pháp nhân + logo.
+         Trang cố định khác: pháp nhân + đường dẫn phân cấp. */
       jsonLd: path === '/'
         ? {
             '@context': 'https://schema.org',
-            '@type': 'WebSite',
-            name: SITE_NAME,
-            url: `${url.origin}/`,
-            inLanguage: 'vi-VN',
-            potentialAction: {
-              '@type': 'SearchAction',
-              target: { '@type': 'EntryPoint', urlTemplate: `${url.origin}/search?q={search_term_string}` },
-              'query-input': 'required name=search_term_string',
-            },
+            '@graph': [
+              {
+                '@type': 'WebSite',
+                '@id': `${url.origin}/#website`,
+                name: SITE_NAME,
+                alternateName: 'Bình An Car - Cho thuê xe tự lái TP.HCM',
+                url: `${url.origin}/`,
+                inLanguage: 'vi-VN',
+                publisher: { '@id': `${url.origin}/#organization` },
+                potentialAction: {
+                  '@type': 'SearchAction',
+                  target: { '@type': 'EntryPoint', urlTemplate: `${url.origin}/search?q={search_term_string}` },
+                  'query-input': 'required name=search_term_string',
+                },
+              },
+              orgNode(url.origin),
+            ],
           }
-        : undefined,
+        : {
+            '@context': 'https://schema.org',
+            '@graph': [
+              crumbs(url.origin, [
+                { name: 'Trang chủ', path: '/' },
+                { name: p.title.split(/[-|]/)[0].trim(), path },
+              ]),
+              orgNode(url.origin),
+            ],
+          },
     }
   }
 

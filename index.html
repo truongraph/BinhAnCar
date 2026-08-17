@@ -12,11 +12,17 @@
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" href="/favicon/favicon.ico" sizes="32x32" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
+  <!-- BIỂU TƯỢNG NHỎ HIỆN CẠNH TÊN WEB TRONG KẾT QUẢ GOOGLE.
+       Google đòi ảnh VUÔNG, cạnh là bội số của 48 (48, 96, 192…), và nó luôn thử
+       lấy /favicon.ico ở thư mục gốc trước tiên. Trước đây gốc không có file này
+       nên máy chủ trả về trang HTML - Google coi như không có biểu tượng.
+       Thứ tự khai báo: bản to đứng trước để Google chọn đúng bản nét. -->
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon/android-chrome-192x192.png" />
-  <link rel="apple-touch-icon" href="/favicon/apple-touch-icon.png" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />

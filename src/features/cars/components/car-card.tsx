@@ -233,7 +233,10 @@ export function CarCard({ car, modal = false, singlePhoto = false }: { car: CarL
                 <div key={i} className="relative h-full w-full shrink-0">
                   <FadeImg
                     src={src}
-                    alt={`${car.brand} ${car.model}`}
+                    /* Mô tả ảnh viết theo đúng cách người ta gõ khi tìm ("thuê xe
+                       Toyota Vios 2023 tự lái"): Google đọc dòng này để hiểu ảnh
+                       chụp gì và có nên đem ra làm ảnh minh hoạ kết quả không. */
+                    alt={`Thuê xe ${car.brand} ${car.model}${car.year ? ` ${car.year}` : ''} tự lái`}
                     /* CỐ Ý không đánh dấu ưu tiên cho ảnh đầu của mỗi thẻ.
                        Trang chủ có 4 dải xe × 8 thẻ, phần lớn nằm ngoài màn hình
                        (dải kéo ngang) - để ưu tiên là trình duyệt tải hết ngay
