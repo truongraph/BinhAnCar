@@ -410,7 +410,11 @@ export function SearchPage() {
       {/* Bảng chọn nhanh (hãng xe / dòng xe / số chỗ / truyền động) - trượt lên
           từ đáy đúng kiểu bảng "Sắp xếp". */}
       <Sheet open={!!openSheet} onOpenChange={(o) => !o && setSheet(null)}>
-        <SheetContent title={openSheet?.title}>
+        {/* Cao tối đa 62% màn hình: bảng chọn cao gần kín màn nhìn nặng nề, lại
+            che hết danh sách xe phía sau nên mất cảm giác "đang lọc trên trang
+            này". Thấp xuống thì vẫn thấy trang bên dưới, danh sách dài thì cuộn
+            trong bảng. */}
+        <SheetContent title={openSheet?.title} className="max-h-[62vh]">
           {/* Dòng để GỌN: kho có hơn chục hãng, dòng cao 60px thì bảng dài gần
               gấp rưỡi màn hình, cuộn mỏi tay mới hết. Rút còn 44px - vẫn đủ mức
               44px tối thiểu cho một chỗ chạm, mà nhìn được thêm mấy hãng. */}
