@@ -23,16 +23,20 @@ import { facebookShareUrl, zaloShareUrl } from '@/site/share'
 import { zaloLink } from '@/site/zalo'
 import { cn } from '@/lib/utils'
 
-const META: Record<PostType, { path: string; title: string; lead: string; empty: string }> = {
+/* h1: tiêu đề chính dành cho Google - viết đủ từ khoá và địa bàn. Khác với
+   title là tên ngắn hiện trên breadcrumb và thanh tiêu đề. */
+const META: Record<PostType, { path: string; title: string; h1?: string; lead: string; empty: string }> = {
   service: {
     path: '/dich-vu',
     title: 'Dịch vụ',
+    h1: 'Dịch vụ cho thuê xe có tài, xe tự lái và xe cưới tại TP.HCM',
     lead: 'Các gói dịch vụ cho thuê xe tự lái - chọn gói phù hợp với hành trình của bạn.',
     empty: 'Nội dung dịch vụ đang được cập nhật.',
   },
   news: {
     path: '/tin-tuc',
     title: 'Tin tức',
+    h1: 'Tin tức và kinh nghiệm thuê xe tự lái tại TP.HCM',
     lead: 'Tin tức, ưu đãi và kinh nghiệm thuê xe tự lái.',
     empty: 'Chưa có bài viết nào.',
   },
@@ -412,7 +416,7 @@ export function PostListPage({ type }: { type: PostType }) {
 
       {/* Danh sách dạng dòng bên trái - cột gợi ý bên phải, giống trang báo. */}
       <div className="container py-4 md:py-8">
-        <PageTitle title={meta.title} lead={meta.lead} />
+        <PageTitle title={meta.title} h1={meta.h1} lead={meta.lead} />
 
         <div ref={listTopRef} className="grid scroll-mt-24 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
           <div className="min-w-0">

@@ -352,13 +352,15 @@ export function PageCard({
 }
 
 /** Tiêu đề trang bên trong thẻ trắng + kẻ ngang ngăn với nội dung. */
-export function PageTitle({ title, lead }: { title: string; lead?: string }) {
+export function PageTitle({ title, h1 }: { title: string; lead?: string; h1?: string }) {
+  /* Phần tiêu đề hiển thị đã được bỏ đi cho gọn (thanh tiêu đề phía trên đã có
+     tên trang rồi), nhưng KHÔNG được bỏ luôn thẻ H1: mất H1 là Google không biết
+     trang nói về cái gì. Giữ lại dạng chỉ-đọc-cho-máy - giao diện không đổi.
+
+     `h1` cho phép viết dài và rõ từ khoá ("Cho thuê xe có tài tại TP.HCM…")
+     trong khi tên hiển thị ở nơi khác vẫn ngắn gọn ("Dịch vụ"). */
   return (
-    <>
-      {/* <h1 className="text-[1.75rem] font-extrabold leading-[1.2] md:text-[2.125rem]">{title}</h1>
-      {lead && <p className="text-muted-foreground mt-2 text-[15px] leading-relaxed">{lead}</p>}
-      <span className="bg-border mt-6 block h-px w-full" /> */}
-    </>
+    <h1 className="sr-only">{h1 || title}</h1>
   )
 }
 

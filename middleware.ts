@@ -119,21 +119,72 @@ const crumbs = (origin: string, items: { name: string; path: string }[]) => ({
   })),
 })
 
+/** Thông tin liên hệ lấy từ Admin → Cấu hình website (không chép cứng ở đây). */
+interface Biz {
+  hotline?: string
+  email?: string
+  address?: string
+  workingHours?: string
+  facebook?: string
+}
+
 /**
  * Khối nhận diện doanh nghiệp, khai báo giống hệt nhau ở MỌI trang và cùng một
  * `@id`. Nhờ vậy Google gom hết về một pháp nhân duy nhất thay vì tưởng mỗi
  * trang là một công ty khác nhau - đây là thứ quyết định việc hiện đúng TÊN
  * THƯƠNG HIỆU (thay vì tên miền) và logo cạnh kết quả tìm kiếm.
+ *
+ * Kiểu `AutoRental` (một dạng LocalBusiness) chứ không phải `Organization`
+ * chung chung: có địa chỉ + số điện thoại + giờ mở cửa thì Google mới đưa được
+ * vào phần BẢN ĐỒ khi người ta tìm "thuê xe tự lái gần đây" - với dịch vụ theo
+ * địa bàn thì đó là nguồn khách lớn hơn hẳn kết quả tìm kiếm thường.
  */
-const orgNode = (origin: string) => ({
-  '@type': 'Organization',
-  '@id': `${origin}/#organization`,
-  name: SITE_NAME,
-  url: `${origin}/`,
-  logo: { '@type': 'ImageObject', url: `${origin}/logongang.png` },
-  image: `${origin}/og-default.jpg`,
-  areaServed: { '@type': 'City', name: 'Thành phố Hồ Chí Minh' },
-})
+/**
+ * Giờ mở cửa trong cấu hình viết cho NGƯỜI đọc ("8:00 – 22:00 (T2 – CN)"),
+ * còn schema.org đòi đúng khuôn "Mo-Su 08:00-22:00". Khai sai khuôn thì Google
+ * bỏ qua cả trường - thà không khai còn hơn khai bậy, nên đọc không ra thì thôi.
+ */
+function openingHours(text?: string): string | null {
+  if (!text) return null
+  const t = text.replace(/[–—]/g, '-')
+  const times = t.match(/(\d{1,2})[:h](\d{2})?\s*-\s*(\d{1,2})[:h](\d{2})?/)
+  if (!times) return null
+  const hh = (h: string, m?: string) => `${h.padStart(2, '0')}:${m ?? '00'}`
+  const DAY: Record<string, string> = { 't2': 'Mo', 't3': 'Tu', 't4': 'We', 't5': 'Th', 't6': 'Fr', 't7': 'Sa', 'cn': 'Su' }
+  const days = t.toLowerCase().match(/(t[2-7]|cn)\s*-\s*(t[2-7]|cn)/)
+  const range = days && DAY[days[1]] && DAY[days[2]] ? `${DAY[days[1]]}-${DAY[days[2]]}` : 'Mo-Su'
+  return `${range} ${hh(times[1], times[2])}-${hh(times[3], times[4])}`
+}
+
+const orgNode = (origin: string, biz: Biz = {}) => {
+  const phone = (biz.hotline ?? '').replace(/\s+/g, '')
+  const hours = openingHours(biz.workingHours)
+  return {
+    '@type': ['Organization', 'AutoRental'],
+    '@id': `${origin}/#organization`,
+    name: SITE_NAME,
+    url: `${origin}/`,
+    logo: { '@type': 'ImageObject', url: `${origin}/logongang.png` },
+    image: `${origin}/og-default.jpg`,
+    ...(phone ? { telephone: phone } : {}),
+    ...(biz.email ? { email: biz.email } : {}),
+    ...(biz.address
+      ? {
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: biz.address,
+            addressLocality: 'Thành phố Hồ Chí Minh',
+            addressCountry: 'VN',
+          },
+        }
+      : {}),
+    ...(hours ? { openingHours: hours } : {}),
+    ...(biz.facebook ? { sameAs: [biz.facebook] } : {}),
+    areaServed: { '@type': 'City', name: 'Thành phố Hồ Chí Minh' },
+    priceRange: '₫₫',
+    currenciesAccepted: 'VND',
+  }
+}
 
 const TRANS_LABEL: Record<string, string> = { AUTOMATIC: 'Số Tự Động', MANUAL: 'Số Sàn' }
 const FUEL_LABEL: Record<string, string> = { GASOLINE: 'Xăng', DIESEL: 'Dầu', ELECTRIC: 'Điện', HYBRID: 'Hybrid' }
@@ -149,24 +200,25 @@ const PAGES: Record<string, { title: string; desc: string }> = {
     desc: 'Cho thuê xe tự lái tại TP.HCM: xe đời mới 4-7 chỗ, xe sang, MPV. Thủ tục nhanh gọn, giá minh bạch, giao xe tận nơi, hỗ trợ 24/7. Gọi ngay để nhận báo giá.',
   },
   '/search': {
-    title: 'Kho Xe Tự Lái - Bảng Giá Thuê Xe Mới Nhất | Bình An Car',
-    desc: 'Danh sách xe tự lái đang cho thuê tại TP.HCM kèm giá theo ngày. Lọc theo hãng xe, số chỗ, truyền động, nhiên liệu và tiện ích để chọn xe hợp nhu cầu.',
+    title: 'Thuê Ô Tô Tự Lái TP.HCM - Bảng Giá Kho Xe | Bình An Car',
+    desc: 'Bảng giá thuê ô tô tự lái tại TP.HCM, cập nhật theo ngày. Lọc theo hãng xe, số chỗ, truyền động, nhiên liệu để chọn xe hợp nhu cầu. Giao xe tận nơi.',
   },
   '/gioi-thieu': {
     title: 'Giới Thiệu Bình An Car - Cho Thuê Xe Tự Lái Uy Tín',
     desc: 'Bình An Car cho thuê xe tự lái, xe có tài, xe hoa - xe cưới và nhận ký gửi ô tô tại TP.HCM. Xe đời mới, hợp đồng rõ ràng, phụ phí công khai.',
   },
   '/dich-vu': {
-    title: 'Dịch Vụ Thuê Xe Tự Lái, Xe Có Tài, Xe Cưới | Bình An Car',
-    desc: 'Các dịch vụ của Bình An Car tại TP.HCM: cho thuê xe tự lái, thuê xe có tài xế, xe hoa - xe cưới và ký gửi ô tô. Báo giá rõ ràng, giao xe tận nơi.',
+    title: 'Cho Thuê Xe Có Tài TP.HCM, Xe Tự Lái, Xe Cưới | Bình An Car',
+    desc: 'Cho thuê xe có tài xế tại TP.HCM, thuê xe tự lái, thuê xe đi tỉnh, xe hoa - xe cưới và ký gửi ô tô. Báo giá rõ ràng, tài xế kinh nghiệm, giao xe tận nơi.',
   },
   '/tin-tuc': {
     title: 'Tin Tức & Kinh Nghiệm Thuê Xe Tự Lái | Bình An Car',
     desc: 'Kinh nghiệm thuê xe tự lái, mẹo lái xe đường dài, gợi ý điểm đến và các chương trình ưu đãi mới nhất của Bình An Car.',
   },
   '/lien-he': {
-    title: 'Liên Hệ Thuê Xe - Bình An Car TP.HCM',
-    desc: 'Liên hệ Bình An Car để thuê xe tự lái tại TP.HCM: hotline, Zalo, địa chỉ văn phòng và bản đồ đường đi. Hỗ trợ tư vấn và báo giá nhanh.',
+    // Có địa chỉ trong tiêu đề để bắt các tìm kiếm theo khu vực ("thuê xe tự lái quận 10").
+    title: 'Liên Hệ Thuê Xe Tự Lái Quận 10 - Bình An Car TP.HCM',
+    desc: 'Bình An Car - 114 Tam Đảo, phường Diên Hồng (Quận 10 cũ), TP.HCM. Hotline 09 11111 612, hỗ trợ 8:00-22:00 cả tuần. Tư vấn và báo giá thuê xe nhanh.',
   },
   '/thu-vien-anh': {
     title: 'Thư Viện Ảnh Xe Cho Thuê | Bình An Car',
@@ -274,7 +326,6 @@ async function carMeta(id: string, origin: string): Promise<Meta | null> {
           { name: 'Kho xe', path: '/search' },
           { name, path: `/cars/${id}` },
         ]),
-        orgNode(origin),
       ],
     },
   }
@@ -316,7 +367,6 @@ async function postMeta(type: 'news' | 'service', slug: string, origin: string):
           { name: type === 'news' ? 'Tin tức' : 'Dịch vụ', path: type === 'news' ? '/tin-tuc' : '/dich-vu' },
           { name: row.title, path: `/${type === 'news' ? 'tin-tuc' : 'dich-vu'}/${slug}` },
         ]),
-        orgNode(origin),
       ],
     },
   }
@@ -434,7 +484,7 @@ async function searchMeta(sp: URLSearchParams, origin: string): Promise<Meta | n
    HTML thì trình duyệt có ngay từ khung hình đầu, bỏ được hai chặng giữa; đồng
    thời khai báo nạp trước ảnh banner để nó tải song song với mã JS.
    ===================================================================== */
-interface Boot { json: string; hero: string; services?: string }
+interface Boot { json: string; hero: string; services?: string; biz: Biz }
 
 async function bootData(isHome: boolean): Promise<Boot | null> {
   /* Dải 3 ảnh dịch vụ nằm ngay dưới banner, tức là NGAY TRONG màn hình đầu.
@@ -459,11 +509,20 @@ async function bootData(isHome: boolean): Promise<Boot | null> {
     json,
     hero,
     services: list.length ? JSON.stringify(list).replace(/</g, '\\u003c') : undefined,
+    // Địa chỉ / hotline / giờ mở cửa cho khối nhận diện doanh nghiệp - lấy thẳng
+    // từ Admin → Cấu hình website, sửa ở đó là dữ liệu SEO đổi theo.
+    biz: {
+      hotline: data.hotline,
+      email: data.email,
+      address: data.address,
+      workingHours: data.workingHours,
+      facebook: data.facebook,
+    },
   }
 }
 
 /** Thay các thẻ mô tả sẵn có trong index.html bằng thẻ của trang này. */
-function inject(html: string, meta: Meta, url: string, boot?: Boot | null) {
+function inject(html: string, meta: Meta, url: string, origin: string, boot?: Boot | null) {
   const cleaned = html
     .replace(/<title>[\s\S]*?<\/title>/i, '')
     .replace(/<meta\s+name="description"[^>]*>/gi, '')
@@ -479,6 +538,15 @@ function inject(html: string, meta: Meta, url: string, boot?: Boot | null) {
      Facebook/Zalo phải tự tải ảnh về đo, gặp mạng chậm là nó bỏ qua luôn và khung
      xem trước trống trơn. Bản og/ nào cũng đúng 1200×630 nên khai cứng được. */
   const img = shareImage(meta.image)
+
+  /* Khối nhận diện doanh nghiệp gắn Ở ĐÂY, một lần cho mọi trang: nó cần địa chỉ
+     và hotline lấy từ cấu hình website, mà cấu hình chỉ về tới lúc này. Mọi trang
+     dùng chung một `@id` nên Google gom về đúng một pháp nhân. */
+  const jsonLd = (() => {
+    const g = meta.jsonLd as { '@graph'?: unknown[] } | undefined
+    if (!g?.['@graph']) return meta.jsonLd
+    return { ...g, '@graph': [...g['@graph'], orgNode(origin, boot?.biz)] }
+  })()
 
   const tags = `
 <title>${esc(meta.title)}</title>
@@ -501,7 +569,7 @@ ${img ? `<meta property="og:image" content="${esc(img)}" />
 <meta name="twitter:title" content="${esc(meta.ogTitle ?? meta.title)}" />
 <meta name="twitter:description" content="${esc(meta.desc)}" />
 ${img ? `<meta name="twitter:image" content="${esc(img)}" />` : ''}
-${meta.jsonLd ? `<script type="application/ld+json" data-ssr="1">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
+${jsonLd ? `<script type="application/ld+json" data-ssr="1">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 ${boot?.hero ? `<link rel="preload" as="image" href="${esc(boot.hero)}" fetchpriority="high" />` : ''}
 `
   const withHead = cleaned.replace(/<head>/i, `<head>${tags}`)
@@ -555,7 +623,6 @@ export default async function middleware(req: Request) {
                   'query-input': 'required name=search_term_string',
                 },
               },
-              orgNode(url.origin),
             ],
           }
         : {
@@ -565,7 +632,6 @@ export default async function middleware(req: Request) {
                 { name: 'Trang chủ', path: '/' },
                 { name: p.title.split(/[-|]/)[0].trim(), path },
               ]),
-              orgNode(url.origin),
             ],
           },
     }
@@ -580,7 +646,7 @@ export default async function middleware(req: Request) {
   ])
   if (!shell.ok) return undefined
 
-  const html = inject(await shell.text(), meta, `${url.origin}${path}`, boot)
+  const html = inject(await shell.text(), meta, `${url.origin}${path}`, url.origin, boot)
   return new Response(html, {
     headers: {
       'content-type': 'text/html; charset=utf-8',

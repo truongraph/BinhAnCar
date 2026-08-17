@@ -484,6 +484,9 @@ export function SearchPage() {
       {/* relative z-20 + nền trắng: danh sách xe nằm đè lên hàng bộ lọc dính ở
           trên, nên cuộn tới đâu là các thẻ xe che khuất bộ lọc tới đó. */}
       <div className="container relative z-20 grid items-start gap-6 py-4 md:py-8 max-lg:bg-white lg:grid-cols-[17.5rem_minmax(0,1fr)]">
+        {/* Tiêu đề chính của trang, dạng chỉ-đọc-cho-máy: giao diện đã có thanh
+            tiêu đề riêng, nhưng Google cần một thẻ H1 nói rõ trang bán cái gì. */}
+        <h1 className="sr-only">Thuê ô tô tự lái tại TP.HCM - bảng giá kho xe Bình An Car</h1>
         {/* Cột lọc - chỉ hiện từ khổ lg; mobile dùng thanh chip dính phía trên */}
         <FilterSidebar
           get={dget}
@@ -506,7 +509,9 @@ export function SearchPage() {
         <div className="min-w-0">
         {/* Đầu cột danh sách: tên trang + số xe bên trái, sắp xếp bên phải */}
         <div className="mb-4 hidden flex-wrap items-center gap-3 lg:flex">
-          <h1 className="min-w-0 truncate text-lg font-extrabold">Danh sách cho thuê tự lái</h1>
+          {/* H1 thật của trang là dòng sr-only phía dưới (thanh này bị ẩn ở điện
+              thoại, để làm H1 thì bản mobile mất tiêu đề chính) → chỗ này là H2. */}
+          <h2 className="min-w-0 truncate text-lg font-extrabold">Danh sách cho thuê tự lái</h2>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <div className="w-44">
               <Combobox
