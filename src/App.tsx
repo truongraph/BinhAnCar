@@ -91,10 +91,17 @@ export default function App() {
   // Favicon tự cấu hình (admin) - thay toàn bộ <link rel="icon"> tĩnh khi có ảnh riêng.
   useEffect(() => {
     if (!faviconUrl) return
-    const olds = document.querySelectorAll('link[rel~="icon"]')
-    olds.forEach((el) => el.remove())
+    /* Chỉ gỡ mấy thẻ ẢNH PNG khai sẵn, GIỮ LẠI /favicon.ico ở thư mục gốc: đó là
+       thứ Google tìm đầu tiên và nó nằm cùng tên miền với website, chắc ăn hơn
+       ảnh trên img.binhancar.vn. Trình duyệt thấy nhiều thẻ thì tự chọn bản hợp
+       kích thước nhất, nên tab vẫn hiện đúng ảnh admin đã tải lên. */
+    document.querySelectorAll('link[rel~="icon"]:not([href*="favicon.ico"])').forEach((el) => el.remove())
     const link = document.createElement('link')
     link.rel = 'icon'
+    link.type = 'image/png'
+    // Ảnh tải lên có tên băm ngẫu nhiên nên đổi ảnh là đổi đường dẫn - khỏi lo
+    // trình duyệt giữ bản cũ, không cần thêm ?v= như mấy thẻ tĩnh.
+    link.setAttribute('sizes', '192x192')
     link.href = faviconUrl
     document.head.appendChild(link)
   }, [faviconUrl])
