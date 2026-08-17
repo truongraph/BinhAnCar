@@ -9,7 +9,7 @@ import { ChangePasswordDialog } from '@/site/account/change-password-dialog'
 import { scrollTopInstant } from '@/lib/smooth-scroll'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { LogoLoader } from '@/components/logo-loader'
-import { PwaInstallButton } from '@/site/pwa-install'
+import { AppInstallOnScan, PwaInstallButton } from '@/site/pwa-install'
 import { useSettings } from '@/store/settings'
 import { isRootMobilePage, useMobileBarStore } from '@/site/mobile-bar'
 import { zaloLink } from '@/site/zalo'
@@ -503,6 +503,8 @@ export function SiteLayout() {
        chứ không đoán bằng số cứng - nếu không, nội dung cuối trang khi thì bị
        thanh menu che, khi thì thừa ra một khoảng trống. */
     <div className="flex min-h-[100svh] flex-col pb-[var(--mnav,4.25rem)] md:pb-0">
+      {/* Vừa quét mã QR xong (đường dẫn /?app=1) → hiện luôn bước cài đặt. */}
+      <AppInstallOnScan />
       <SiteHeader />
       {/* Điện thoại dùng thanh riêng gọn hơn; menu chung chỉ còn ở máy tính. */}
       <MobileTopBar />
