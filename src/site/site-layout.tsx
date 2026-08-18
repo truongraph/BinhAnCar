@@ -481,6 +481,51 @@ function MobilePageTransition({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * Khung bản đồ chỉ nạp KHI CUỘN TỚI.
+ *
+ * Bản đồ nằm ở chân trang của MỌI trang. Thuộc tính loading="lazy" của thẻ iframe
+ * đáng lẽ lo việc này, nhưng đo thật thì Chrome vẫn nạp ngay: 28 lượt gọi sang
+ * maps.googleapis.com + maps.gstatic.com trước cả khi khách cuộn xuống - nặng
+ * hơn toàn bộ ảnh xe của trang cộng lại. Ở đây tự canh bằng IntersectionObserver
+ * nên chắc chắn không đụng tới Google Maps cho đến lúc khung sắp lọt vào màn hình.
+ */
+function LazyMap({ src, title }: { src: string; title: string }) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [show, setShow] = useState(false)
+
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el || show) return
+    // rootMargin 300px: nạp trước một quãng để lúc cuộn tới là bản đồ đã sẵn sàng.
+    const io = new IntersectionObserver(
+      (es) => { if (es[0]?.isIntersecting) { setShow(true); io.disconnect() } },
+      { rootMargin: '300px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [show])
+
+  return (
+    <div ref={boxRef} className="border-border overflow-hidden rounded-lg border">
+      {show ? (
+        <iframe
+          title={title}
+          src={src}
+          className="h-36 w-full"
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+        />
+      ) : (
+        <div className="bg-muted/30 text-muted-foreground grid h-36 place-items-center text-[13px]">
+          <MapPin className="size-5 opacity-40" />
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function SiteLayout() {
   const s = useSettings((x) => x.settings)
   useScrollMemory()
@@ -564,18 +609,7 @@ export function SiteLayout() {
           <div>
             <h4 className="mb-2.5 text-[18px] font-extrabold">Bản đồ</h4>
             {mapSrc ? (
-              <>
-                <div className="border-border overflow-hidden rounded-lg border">
-                  <iframe
-                    title={`Bản đồ ${s.companyName}`}
-                    src={mapSrc}
-                    className="h-36 w-full"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                    allowFullScreen
-                  />
-                </div>
-              </>
+              <LazyMap src={mapSrc} title={`Bản đồ ${s.companyName}`} />
             ) : (
               <div className="border-border bg-muted/30 text-muted-foreground grid h-36 place-items-center rounded-lg border text-[13px]">
                 Chưa cập nhật địa chỉ.

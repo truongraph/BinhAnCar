@@ -267,10 +267,19 @@ async function carMeta(param: string, origin: string): Promise<Meta | null> {
   /* Lấy ĐỦ cột (giống hệt truy vấn của website) chứ không chỉ mấy cột cần cho
      thẻ mô tả: cùng một lượt hỏi này còn được nhúng thẳng vào HTML để trình
      duyệt vẽ trang ngay, khỏi phải chạy mã rồi mới đi hỏi lại lần nữa. */
-  const row = (await sb(
-    `cars?id=eq.${encodeURIComponent(id)}` +
-    `&select=*,brand:brands(*),model:car_models(*),vehicleType:vehicle_types(*),images:car_images(*)`,
-  )) as any
+  const [row, reviews] = (await Promise.all([
+    sb(
+      `cars?id=eq.${encodeURIComponent(id)}` +
+      `&select=*,brand:brands(*),model:car_models(*),vehicleType:vehicle_types(*),images:car_images(*)`,
+    ),
+    /* Đánh giá ĐÃ DUYỆT của chính chiếc xe này - đúng những đánh giá đang hiện
+       trên trang. Google yêu cầu dữ liệu có cấu trúc phải khớp nội dung nhìn
+       thấy được, nên chỉ lấy status=approved và lấy tối đa 5 cái mới nhất. */
+    sbAll(
+      `car_reviews?car_id=eq.${encodeURIComponent(id)}&status=eq.approved` +
+      `&select=name,rating,content,created_at&order=created_at.desc&limit=5`,
+    ),
+  ])) as [any, any[]]
   if (!row) return null
 
   const name = [row.brand?.name, row.model?.name, row.name, row.year].filter(Boolean).join(' ')
@@ -338,7 +347,7 @@ async function carMeta(param: string, origin: string): Promise<Meta | null> {
       '@context': 'https://schema.org',
       '@graph': [
         {
-          '@type': 'Product',
+          '@type': ['Product', 'Car'],
           name,
           description: desc,
           /* Khai báo HẾT ảnh của xe (tối đa 6): tấm ảnh nhỏ cạnh kết quả tìm kiếm
@@ -372,6 +381,31 @@ async function carMeta(param: string, origin: string): Promise<Meta | null> {
                 },
               }
             : {}),
+          /* Từng đánh giá một. Google báo thiếu trường "review" ở đoạn trích sản
+             phẩm - đây là chỗ bù, nhưng CHỈ khi có đánh giá thật của khách. */
+          ...(reviews.length
+            ? {
+                review: reviews.map((r) => ({
+                  '@type': 'Review',
+                  author: { '@type': 'Person', name: String(r.name || 'Khách hàng') },
+                  reviewRating: {
+                    '@type': 'Rating',
+                    ratingValue: String(Number(r.rating) || 5),
+                    bestRating: '5',
+                    worstRating: '1',
+                  },
+                  ...(r.content ? { reviewBody: trim(String(r.content), 300) } : {}),
+                  ...(r.created_at ? { datePublished: String(r.created_at).slice(0, 10) } : {}),
+                })),
+              }
+            : {}),
+          /* Thông số xe - đều là những dòng đang hiện ở bảng "Thông số" trên
+             trang. Khai thêm để Google hiểu đây là XE chứ không phải món hàng
+             chung chung, và khớp được với các câu tìm kiếm kiểu "thuê xe 7 chỗ". */
+          ...(row.seats ? { seatingCapacity: String(row.seats) } : {}),
+          ...(TRANS[row.transmission] ? { vehicleTransmission: TRANS[row.transmission] } : {}),
+          ...(FUEL[row.fuel] ? { fuelType: FUEL[row.fuel] } : {}),
+          ...(row.year ? { modelDate: String(row.year) } : {}),
         },
         crumbs(origin, [
           { name: 'Trang chủ', path: '/' },
