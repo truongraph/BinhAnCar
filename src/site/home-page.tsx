@@ -17,9 +17,13 @@ import { cn } from '@/lib/utils'
 
 export function HomePage() {
   const s = useSettings((x) => x.settings)
+  /* PHẢI trùng khít với PAGES['/'] trong middleware.ts.
+     Máy chủ gắn sẵn tiêu đề nhắm từ khoá vào HTML, nhưng Google có CHẠY JavaScript
+     rồi đọc lại - đoạn này ghi đè bằng một câu yếu hơn thì công nhắm từ khoá đổ
+     sông đổ biển. Sửa một bên thì phải sửa bên kia. */
   usePageMeta({
-    title: `${s.companyName} - Thuê xe tự lái, giao tận nơi`,
-    description: `${s.tagline}. Cho thuê xe tự lái đa dạng dòng xe, thủ tục nhanh gọn, giao xe tận nơi.`,
+    title: 'Cho Thuê Xe Tự Lái TP.HCM Giá Rẻ | Bình An Car',
+    description: 'Cho thuê xe tự lái tại TP.HCM: xe đời mới 4-7 chỗ, xe sang, MPV. Thủ tục nhanh gọn, giá minh bạch, giao xe tận nơi, hỗ trợ 24/7. Gọi ngay để nhận báo giá.',
   })
   useJsonLd({
     '@context': 'https://schema.org',

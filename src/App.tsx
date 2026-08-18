@@ -88,20 +88,25 @@ export default function App() {
     initCustomer()
   }, [loadSettings, initAuth, initCustomer])
 
-  // Favicon tự cấu hình (admin) - thay toàn bộ <link rel="icon"> tĩnh khi có ảnh riêng.
+  // Favicon tự cấu hình (admin) - CHÈN THÊM bên cạnh các thẻ tĩnh, không thay thế.
   useEffect(() => {
     if (!faviconUrl) return
-    /* Chỉ gỡ mấy thẻ ẢNH PNG khai sẵn, GIỮ LẠI /favicon.ico ở thư mục gốc: đó là
-       thứ Google tìm đầu tiên và nó nằm cùng tên miền với website, chắc ăn hơn
-       ảnh trên img.binhancar.vn. Trình duyệt thấy nhiều thẻ thì tự chọn bản hợp
-       kích thước nhất, nên tab vẫn hiện đúng ảnh admin đã tải lên. */
-    document.querySelectorAll('link[rel~="icon"]:not([href*="favicon.ico"])').forEach((el) => el.remove())
+    /* CHỈ THÊM, không xoá thẻ nào của website.
+       Ảnh admin tải lên nằm trên img.binhancar.vn - khác tên miền với website.
+       Google đọc biểu tượng ở khác tên miền rất kém, mà trước đây đoạn này lại
+       xoá sạch mấy thẻ cùng tên miền rồi thay bằng đúng một thẻ khác tên miền:
+       Googlebot chạy JS xong chỉ còn thấy ảnh "của nhà người ta".
+       Nay giữ nguyên toàn bộ thẻ tĩnh (favicon.ico 48px, PNG 192px… đều cùng tên
+       miền, đúng thứ Google cần) và chèn thêm ảnh admin vào CUỐI - trình duyệt
+       lấy thẻ hợp nhất nên tab vẫn hiện đúng ảnh bạn chọn. */
+    const OLD = 'bac-custom-favicon'
+    document.getElementById(OLD)?.remove()
     const link = document.createElement('link')
+    link.id = OLD
     link.rel = 'icon'
     link.type = 'image/png'
-    // Ảnh tải lên có tên băm ngẫu nhiên nên đổi ảnh là đổi đường dẫn - khỏi lo
-    // trình duyệt giữ bản cũ, không cần thêm ?v= như mấy thẻ tĩnh.
     link.setAttribute('sizes', '192x192')
+    // Ảnh tải lên có tên băm ngẫu nhiên nên đổi ảnh là đổi đường dẫn - không cần ?v=
     link.href = faviconUrl
     document.head.appendChild(link)
   }, [faviconUrl])
