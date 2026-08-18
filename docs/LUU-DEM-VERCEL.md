@@ -19,6 +19,12 @@ Nghĩa là khách quay lại phải hỏi lại máy chủ từng tệp một, m
 /logodung.webp              Cache-Control: public, max-age=0, must-revalidate
 ```
 
+## Chuyển hướng www
+
+`www.binhancar.vn` trả về 200 y như tên miền chính - hai địa chỉ cùng phục vụ
+một nội dung, Google phải tự đoán bản nào là chuẩn. Nay `www` chuyển hướng vĩnh
+viễn (308) về `binhancar.vn`.
+
 ## Các luật đang đặt
 
 | Đường dẫn | Lưu đệm | Vì sao |
