@@ -18,16 +18,17 @@
        nên máy chủ trả về trang HTML - Google coi như không có biểu tượng.
        Thứ tự khai báo: bản to đứng trước để Google chọn đúng bản nét.
 
-       ?v=2 là để BẮT TẢI LẠI: trình duyệt giữ biểu tượng cũ rất dai (có máy giữ
-       cả tháng), đổi ảnh mà giữ nguyên đường dẫn thì vẫn thấy ảnh cũ. Chỉ tăng
-       số này khi ĐỔI ẢNH thật - tăng bừa mỗi lần deploy thì Google phải tải lại
-       liên tục và có khi bỏ hiện biểu tượng. -->
-  <link rel="icon" type="image/png" sizes="192x192" href="/favicon/android-chrome-192x192.png?v=2" />
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" sizes="48x48 32x32 16x16" />
-  <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=2" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png?v=2" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png?v=2" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png?v=2" />
+       CỐ Ý để đường dẫn TRƠN, không gắn ?v= phía sau. Thêm tham số là để ép
+       trình duyệt tải lại khi đổi ảnh, nhưng tài liệu của Google chỉ nói tới
+       đường dẫn trơn và họ đòi địa chỉ biểu tượng phải ỔN ĐỊNH - dính tham số
+       lạ là thêm một khả năng bộ lấy biểu tượng của Google bỏ qua. Đổi ảnh thật
+       thì đổi TÊN TỆP, đừng gắn tham số. -->
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon/android-chrome-192x192.png" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="48x48 32x32 16x16" />
+  <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
